@@ -290,12 +290,9 @@ Interpretation: **no performance drop is observed** on this small set, but the e
 | Figure 4.2 | figures/figure_4_2_baseline_comparison_grouped.png | Baselines on the grouped split, seed points + mean ± std |
 | Figure 4.3 | phase3b_confusion_matrix.png | Multi-Task v3 confusion matrices (tweet vs generated caption) |
 | Figure 4.4 | figures/figure_4_3_ablation_original_split.png | Ablation (original split, single seed) |
-| Figure 4.5 | figures/figure_4_4_gradcam_grouped.png | Grad-CAM examples |
-| Figure 4.6 | figures/figure_4_6_rollout_grouped.png | Attention Rollout examples |
-| Figure 4.7 | figures/figure_4_5_crossattn_grouped.png | Decoder cross-attention examples |
-| Figure 4.8 | figures/figure_4_7_integrated_xai_grouped.png | Side-by-side comparison of the three maps |
-| Figure 4.9 | figures/figure_4_9_faithfulness_deletion.png | Deletion curves: Grad-CAM vs Rollout vs Random |
-| Figure 4.10 | figures/figure_4_8_calibration_diagram_grouped.png | Reliability diagram before/after temperature scaling |
-| Appendix B | xai_all_21_samples.png | All 21 random XAI samples |
+| Figure 4.5 | figures/figure_4_7_integrated_xai_grouped.png | Grad-CAM, Attention Rollout and decoder cross-attention side by side (rows #1, #10, #18, #21) |
+| Figure 4.6 | figures/figure_4_9_faithfulness_deletion.png | Deletion curves: Grad-CAM vs Rollout vs Random |
+| Figure 4.7 | figures/figure_4_8_calibration_diagram_grouped.png | Reliability diagram before/after temperature scaling |
+| (not in thesis) | figures/figure_4_4/4_5/4_6_*_grouped.png | Separate Grad-CAM / cross-attention / Rollout figures, merged into Figure 4.5 to save pages |
 
 File-name numbers differ from thesis numbers for some figures; always use the thesis number above.

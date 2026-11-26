@@ -138,17 +138,20 @@ repository, reads `processed.zip` and the checkpoints from `My Drive/DisasterNet
 | Grouped split, CLS-Only ×3 seeds, ViT-Only ×3, CrisisViT-style | [`colab/phase3_grouped_split_seeds.py`](colab/phase3_grouped_split_seeds.py) | `models/cls_only_grouped_s42.pt`, seed results |
 | Multi-task model + benchmark | [`colab/phase3b_multitask_retrain.py`](colab/phase3b_multitask_retrain.py) | `models/drishti_multitask_v3.pt` |
 | Text-ablation evaluation | [`colab/phase2_fair_evaluation.py`](colab/phase2_fair_evaluation.py) | Figure 4.1 |
-| XAI, faithfulness, calibration | [`colab/phase4_xai_calibration.py`](colab/phase4_xai_calibration.py) | Figures 4.4–4.8 |
+| XAI, faithfulness, calibration | [`colab/phase4_xai_calibration.py`](colab/phase4_xai_calibration.py) | Figures 4.5–4.7 (XAI, deletion test, calibration) |
 
 Local (CPU) steps:
 
 ```bash
 python src/caption_metrics_v3.py      # sacreBLEU / chrF with trivial baselines
 python src/human_eval_unblind.py      # human-evaluation scores with the correct A/B mapping
-python src/make_phase5_figures.py     # Figures 4.2, 4.3, 4.9
+python src/make_phase5_figures.py     # Figures 4.2, 4.4, 4.6 (baselines, ablation, deletion test)
 ```
 
 Results and logs: [`results/defense_fixes/`](results/defense_fixes/).
+
+Figure and table numbers above refer to the final thesis. The thesis text itself is not part of this
+repository (it is kept private until submission).
 
 ---
 
@@ -177,8 +180,8 @@ src/
   metrics.py               legacy caption metrics (BLEU here is non-standard; see caption_metrics_v3.py)
   caption_metrics_v3.py    standard sacreBLEU / chrF evaluation
   human_eval_unblind.py    corrected human-evaluation analysis
-  make_phase5_figures.py   thesis figures 4.2, 4.3, 4.9
-  make_xai_main_figures.py thesis figures 4.4-4.7 (CPU)
+  make_phase5_figures.py   thesis figures 4.2, 4.4, 4.6
+  make_xai_main_figures.py XAI example figures; thesis Figure 4.5 (CPU)
   bd_fetch_wikimedia.py    Bangladesh external test set: download candidates from Wikimedia Commons
   bd_merge_labels.py       ... merge annotators (majority vote, kappa)
   bd_external_eval.py      ... evaluation (Macro F1 + bootstrap CI, Grad-CAM)
@@ -186,7 +189,7 @@ colab/                     self-contained Colab scripts for every GPU experiment
 results/defense_fixes/     all corrected results, by phase
 docs/corrected_claims.md   what may and may not be claimed, with wording
 bd_external/               Bangladesh external test set: labels, annotator files, metadata
-figures/                   final thesis figures
+figures/                   final thesis figures (file names keep their old numbers; see 02_RESULTS_FACT_SHEET.md §13)
 figures_superseded/        figures from before the corrections (do not use)
 app.py                     Gradio demo
 ```
