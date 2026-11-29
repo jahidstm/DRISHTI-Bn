@@ -11,7 +11,7 @@
 
 | Item | Value |
 |------|-------|
-| Title | DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification |
+| Title | DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation |
 | Task 1 | Three-class humanitarian image classification: Severe Damage (SD), Humanitarian Rescue (HR), Affected People (AP) |
 | Task 2 | Bengali text generation from the image (multi-task variant; experimental) |
 | Main model | CLS-Only: ViT-Base/16 + BanglaBERT, both with LoRA (r = 8), concatenation + MLP head |

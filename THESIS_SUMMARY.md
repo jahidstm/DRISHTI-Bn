@@ -8,7 +8,7 @@
 
 ## Thesis
 
-**DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification**
+**DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation**
 
 Jahid Hasan (ID 0242) · Supervisor: Md. Fahad Hossain · B.Sc. in Software Engineering, Daffodil International University · codename DisasterNet-Bangla
 

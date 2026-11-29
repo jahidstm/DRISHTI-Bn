@@ -5,7 +5,7 @@
 > built from [`docs/corrected_claims.md`](docs/corrected_claims.md) and [`CLAUDE.md`](CLAUDE.md).
 
 
-> **Thesis:** DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification
+> **Thesis:** DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation
 > **Student:** Jahid Hasan | ID: 0242 | Supervisor: Md. Fahad Hossain
 > **Date:** 2 November 2026
 

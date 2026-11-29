@@ -1,6 +1,6 @@
 # 01_NOTEBOOKLM_WRITING_PLAN — DRISHTI-Bn Thesis
 
-> **Thesis:** DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification
+> **Thesis:** DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation
 > **Student:** Jahid Hasan (ID 0242) · **Supervisor:** Md. Fahad Hossain · DIU, Department of Software Engineering
 > **Version:** 16 November 2026 — replaces `PHASE4_WRITING_PLAN.md` (outdated numbers; do not use)
 > **Target:** ≈ 20,000 words main text (Chapters 1–5 + Abstract); DIU maximum 30,000 · Turnitin ≤ 40% total, < 3% per source

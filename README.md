@@ -2,7 +2,7 @@
 
 # DRISHTI-Bn
 
-### An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Classification and Text Generation
+### An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation
 
 B.Sc. thesis (Software Engineering), Daffodil International University · Jahid Hasan · Supervisor: Md. Fahad Hossain
 
@@ -225,8 +225,8 @@ app.py                     Gradio demo
 ```bibtex
 @thesis{hasan2026drishti,
   author = {Jahid Hasan},
-  title  = {DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for
-            Bengali Disaster Image Captioning and Classification},
+  title  = {DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster
+            Image Classification with an Evaluation of Caption Generation},
   school = {Daffodil International University},
   year   = {2026},
   type   = {B.Sc. Thesis}

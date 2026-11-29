@@ -5,8 +5,8 @@ READ THIS FILE COMPLETELY BEFORE WRITING ANY SECTION.
 ===========================================================================
 
 THESIS TITLE (use exactly):
-  DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali
-  Disaster Image Captioning and Classification
+  DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image
+  Classification with an Evaluation of Caption Generation
 
 AUTHOR: Jahid Hasan · SUPERVISOR: Md. Fahad Hossain
 DEGREE: Bachelor of Science in Software Engineering,

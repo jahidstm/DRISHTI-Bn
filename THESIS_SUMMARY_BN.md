@@ -8,7 +8,7 @@
 
 ## থিসিস
 
-**DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification**
+**DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation**
 
 জাহিদ হাসান (ID 0242) · তত্ত্বাবধায়ক: মো. ফাহাদ হোসেন · B.Sc. in Software Engineering, ড্যাফোডিল ইন্টারন্যাশনাল ইউনিভার্সিটি
 

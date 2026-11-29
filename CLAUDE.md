@@ -1,7 +1,7 @@
 # DRISHTI-Bn Thesis — Claude Code Context
 
 ## Project Identity
-- **Thesis:** "DRISHTI-Bn: An Explainable Multimodal Deep Learning Framework for Bengali Disaster Image Captioning and Classification"
+- **Thesis:** "DRISHTI-Bn: An Explainable Multimodal Framework for Bengali Disaster Image Classification with an Evaluation of Caption Generation"
 - **Student:** Jahid Hasan | ID: 0242 | DIU SWE
 - **Supervisor:** Md. Fahad Hossain
 
