@@ -117,8 +117,8 @@ def generate_caption(pv, beam_width):
 
 CLASSES = [  # (Bengali name, English name, what the class covers, from Table 3.1 of the thesis)
     ("মারাত্মক ক্ষয়ক্ষতি", "Severe Damage",
-     "ভেঙে পড়া ঘরবাড়ি, রাস্তা, গাছ, বিদ্যুতের খুঁটি বা যানবাহন",
-     "Damaged buildings, roads, trees, power lines or vehicles"),
+     "ভেঙে পড়া ঘরবাড়ি, গাছ, বিদ্যুতের খুঁটি বা যানবাহন, পানিতে ডুবে যাওয়া রাস্তা বা এলাকা",
+     "Damaged buildings, trees, power lines or vehicles, flooded roads or areas"),
     ("উদ্ধার ও ত্রাণ কার্যক্রম", "Humanitarian Rescue",
      "উদ্ধারকর্মী, নৌকায় উদ্ধার, ত্রাণ বিতরণ বা স্বেচ্ছাসেবকদের কাজ",
      "Rescue workers, boat rescues, relief distribution or volunteers"),
@@ -133,31 +133,40 @@ EXAMPLES = sorted(os.path.join(HERE, "demo_images", f) for f in os.listdir(os.pa
                   if f.lower().endswith((".jpg", ".jpeg", ".png"))) if os.path.isdir(os.path.join(HERE, "demo_images")) else []
 
 
-def result_card(idx, p):
+def pct(p):
+    return "&gt;99.9" if p >= 0.9995 else f"{p * 100:.1f}"   # never show a rounded 100%
+
+
+def result_card(probs):
+    idx = int(probs.argmax())
+    p = float(probs[idx])
     bn, en, desc_bn, desc_en = CLASSES[idx]
     note = ""
     if p < LOW_CONF:
         note = ('<div class="warn">⚠️ মডেল এই ছবি নিয়ে নিশ্চিত নয়। একজন মানুষ দিয়ে যাচাই করুন।'
                 '<br><span class="en">The model is not confident about this photo. Please have a person check it.</span></div>')
+    bars = "".join(
+        f'<div class="row"><div class="name">{CLASSES[i][0]} <span class="en">{CLASSES[i][1]}</span></div>'
+        f'<div class="track"><div style="width:{float(probs[i]) * 100:.1f}%;background:{COLORS[i]}"></div></div>'
+        f'<div class="val">{pct(float(probs[i]))}%</div></div>' for i in range(3))
     return f"""
 <div class="card" style="border-left:6px solid {COLORS[idx]}">
   <div class="kicker">ছবিতে প্রধানত দেখা যাচ্ছে <span class="en">· Mainly shows</span></div>
   <div class="cls" style="color:{COLORS[idx]}">{bn}</div>
   <div class="cls-en">{en}</div>
   <div class="desc">{desc_bn}<br><span class="en">{desc_en}</span></div>
-  <div class="conf">মডেল কতটা নিশ্চিত <span class="en">· Confidence</span>: <b>{'&gt;99.9' if p >= 0.9995 else f'{p * 100:.1f}'}%</b></div>
+  <div class="conf">মডেল কতটা নিশ্চিত <span class="en">· Confidence</span>: <b>{pct(p)}%</b></div>
   {note}
+  <div class="bars"><div class="kicker">তিনটি শ্রেণির সম্ভাবনা <span class="en">· Chance for each category</span></div>{bars}</div>
 </div>"""
 
 
 def analyze_image(pil_image):
     if pil_image is None:
-        return ('<div class="card">⬅️ আগে একটি ছবি দিন। <span class="en">Please add a photo first.</span></div>',
-                None, None, "")
+        return '<div class="card">⬅️ আগে একটি ছবি দিন। <span class="en">Please add a photo first.</span></div>', None, ""
     pv = predictor.transform(pil_image.convert("RGB")).unsqueeze(0).to(DEVICE)
-    idx, probs, heatmap = classify_with_gradcam(pv)
-    prob_dict = {f"{CLASSES[i][0]} ({CLASSES[i][1]})": float(probs[i]) for i in range(3)}
-    return result_card(idx, float(probs[idx])), prob_dict, heatmap, ""   # clears text from an earlier photo
+    _, probs, heatmap = classify_with_gradcam(pv)
+    return result_card(probs), heatmap, ""   # clears text from an earlier photo
 
 
 def make_text(pil_image):
@@ -168,27 +177,42 @@ def make_text(pil_image):
 
 
 # ─────────────────────────────────────────────────────────────
-# 3.  Gradio UI (light theme, Bengali first with English underneath)
+# 3.  Gradio UI (green and white, Bengali first with English underneath)
 # ─────────────────────────────────────────────────────────────
 CUSTOM_CSS = """
-body, .gradio-container { background:#f7f8fb !important; color:#1f2937 !important;
+html, body, gradio-app, .gradio-container { background:#eef6f0 !important; }
+body, .gradio-container { color:#111827 !important;
   font-family:'Noto Sans Bengali','Nirmala UI','Segoe UI',sans-serif !important; }
-.gradio-container { max-width:1200px !important; margin:auto; }
-.en { color:#6b7280; font-size:.85em; }
-#hero { text-align:center; padding:28px 16px 18px; background:#fff; border:1px solid #e5e7eb; border-radius:14px; }
-#hero h1 { font-size:2.2rem; margin:0; color:#312e81; }
-#hero .sub { font-size:1.15rem; margin:6px 0 2px; }
-#hero .steps { margin-top:14px; font-size:1rem; }
-.card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:18px 20px; font-size:1.05rem; }
-.kicker { color:#4b5563; font-size:.95rem; }
-.cls { font-size:2rem; font-weight:700; line-height:1.3; margin-top:4px; }
-.cls-en { font-size:1.05rem; color:#374151; margin-bottom:8px; }
-.desc { margin:6px 0 10px; }
-.conf { font-size:1.1rem; }
-.warn { margin-top:12px; background:#fef3c7; border:1px solid #f59e0b; border-radius:8px; padding:10px 12px; }
-.legend { font-size:.95rem; line-height:1.6; }
-.note { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:14px 18px; font-size:.95rem; line-height:1.7; }
-#run-btn { font-size:1.1rem !important; }
+.gradio-container { max-width:1600px !important; margin:auto;
+  --block-label-text-color:#14532d; --block-title-text-color:#14532d; --body-text-color-subdued:#374151;
+  --color-accent:#15803d; --link-text-color:#15803d; }
+.en { color:#4b5563; font-size:.85em; }
+#hero { text-align:center; padding:10px; background:#14532d; border-radius:12px; }
+#hero h1 { font-size:1.8rem; margin:0; color:#fff; }
+#hero .sub { font-size:1.15rem; margin:2px 0 0; color:#fff; }
+#hero .en { color:#d1fae5; }
+.step { background:#15803d; color:#fff; border-radius:8px; padding:8px 14px; font-size:1.1rem; font-weight:700; }
+.step .en { color:#dcfce7; font-weight:400; }
+.gradio-container .box3 { background:#fff !important; border:2px solid #bbd5c4 !important; border-radius:12px !important; padding:10px !important; }
+.card { background:#fff; color:#111827; border:1px solid #bbd5c4; border-radius:10px; padding:14px 18px; font-size:1.05rem; }
+.kicker { color:#374151; font-size:.95rem; }
+.cls { font-size:1.9rem; font-weight:700; line-height:1.3; }
+.cls-en { font-size:1.05rem; color:#1f2937; margin-bottom:6px; }
+.desc { margin:4px 0 8px; }
+.conf { font-size:1.15rem; }
+.warn { margin-top:10px; background:#fef3c7; border:1px solid #d97706; border-radius:8px; padding:8px 12px; }
+.bars { margin-top:12px; border-top:1px solid #d1e7d9; padding-top:10px; }
+.card .row { display:flex; align-items:center; gap:10px; margin-top:6px; font-size:.98rem; }
+.card .row .name { width:52%; }
+.card .row .track { flex:1; height:10px; background:#e5e7eb; border-radius:6px; overflow:hidden; }
+.card .row .track div { height:100%; }
+.card .row .val { width:56px; text-align:right; font-weight:700; }
+.legend { font-size:.95rem; line-height:1.6; color:#111827; }
+.note { background:#fff; color:#111827; border:1px solid #bbd5c4; border-left:5px solid #15803d; border-radius:10px;
+  padding:12px 18px; font-size:.95rem; line-height:1.7; }
+#run-btn { font-size:1.15rem !important; background:#15803d !important; color:#fff !important; border:none !important; }
+#run-btn:hover { background:#14532d !important; }
+.gradio-container .accordion, .gradio-container .block.accordion { border:1px solid #bbd5c4 !important; }
 """
 
 HERO = """
@@ -196,8 +220,6 @@ HERO = """
   <h1>DRISHTI-Bn</h1>
   <div class="sub">দুর্যোগের ছবি দেখে তিন ধরনের তথ্য চেনার একটি গবেষণা মডেল</div>
   <div class="en">A research model that sorts disaster photos into three humanitarian categories</div>
-  <div class="steps">① ছবি দিন &nbsp;→&nbsp; ② বিশ্লেষণ করুন &nbsp;→&nbsp; ③ ফলাফল ও মডেল ছবির কোথায় দেখেছে
-    <br><span class="en">① Add a photo → ② Analyze → ③ See the result and where the model looked</span></div>
 </div>"""
 
 LEGEND = """
@@ -219,20 +241,19 @@ NOTE = """
 with gr.Blocks(title="DRISHTI-Bn Demo") as demo:
     gr.HTML(HERO)
     with gr.Row(equal_height=False):
-        with gr.Column(scale=5):
-            gr.Markdown("### ① দুর্যোগের ছবি দিন <span class='en'>· Add a disaster photo</span>")
-            image_input = gr.Image(type="pil", label="ছবি টেনে আনুন বা ক্লিক করুন / Drop or click to upload",
-                                   height=320, sources=["upload", "clipboard"])
+        with gr.Column(min_width=340, elem_classes="box3"):
+            gr.HTML('<div class="step">① দুর্যোগের ছবি দিন <span class="en">· Add a disaster photo</span></div>')
+            image_input = gr.Image(type="pil", show_label=False, height=320, sources=["upload", "clipboard"])
             run_btn = gr.Button("② ছবিটি বিশ্লেষণ করুন  ·  Analyze", variant="primary", elem_id="run-btn")
             if EXAMPLES:
                 gr.Examples(EXAMPLES, inputs=image_input,
                             label="নমুনা ছবি, ক্লিক করে বেছে নিন / Sample photos (click one, then Analyze)")
-        with gr.Column(scale=6):
-            gr.Markdown("### ③ ফলাফল <span class='en'>· Result</span>")
+        with gr.Column(min_width=340, elem_classes="box3"):
+            gr.HTML('<div class="step">③ ফলাফল <span class="en">· Result</span></div>')
             card_out = gr.HTML('<div class="card">ফলাফল এখানে দেখা যাবে। <span class="en">The result will appear here.</span></div>')
-            prob_out = gr.Label(label="তিনটি শ্রেণির সম্ভাবনা / Chance for each category", num_top_classes=3)
-            gr.Markdown("### মডেল ছবির কোথায় দেখেছে <span class='en'>· Where the model looked</span>")
-            cam_out = gr.Image(label="রঙিন মানচিত্র / Heat map (Grad-CAM)", height=300, interactive=False)
+        with gr.Column(min_width=340, elem_classes="box3"):
+            gr.HTML('<div class="step">মডেল ছবির কোথায় দেখেছে <span class="en">· Where it looked</span></div>')
+            cam_out = gr.Image(show_label=False, height=320, interactive=False)
             gr.HTML(LEGEND)
 
     with gr.Accordion("🧪 গবেষণার পরীক্ষামূলক অংশ: স্বয়ংক্রিয় বাংলা লেখা  ·  Experimental: generated Bengali text",
@@ -258,7 +279,7 @@ with gr.Blocks(title="DRISHTI-Bn Demo") as demo:
                     "Heat map: Grad-CAM on the last ViT block.</span>")
     gr.HTML(NOTE)
 
-    run_btn.click(analyze_image, inputs=image_input, outputs=[card_out, prob_out, cam_out, text_out])
+    run_btn.click(analyze_image, inputs=image_input, outputs=[card_out, cam_out, text_out])
     text_btn.click(make_text, inputs=image_input, outputs=text_out)
 
 # ─────────────────────────────────────────────────────────────
@@ -270,5 +291,5 @@ FORCE_LIGHT = """<script>(() => { const u = new URL(window.location.href);
 
 if __name__ == "__main__":
     demo.launch(server_port=7860, show_error=True, inbrowser=True, css=CUSTOM_CSS,
-                theme=gr.themes.Soft(primary_hue="indigo"),
+                theme=gr.themes.Soft(primary_hue="green"),
                 head=FORCE_LIGHT)
