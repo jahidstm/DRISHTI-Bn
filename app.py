@@ -50,12 +50,6 @@ PH_IDS, PH_MASK = _ph["input_ids"].to(DEVICE), _ph["attention_mask"].to(DEVICE)
 # ─────────────────────────────────────────────────────────────
 # 2.  Inference functions
 # ─────────────────────────────────────────────────────────────
-LABELS = [
-    "Severe Damage  |  মারাত্মক ক্ষয়ক্ষতি",
-    "Humanitarian Rescue  |  ত্রাণ ও উদ্ধারকার্য",
-    "Affected People  |  ক্ষতিগ্রস্ত মানুষ",
-]
-EMOJI = ["🔴", "🟡", "🟠"]
 MEAN, STD = np.array([0.485, 0.456, 0.406]), np.array([0.229, 0.224, 0.225])
 
 
@@ -121,278 +115,160 @@ def generate_caption(pv, beam_width):
     return tok.decode(beams[0][0], skip_special_tokens=True).strip()
 
 
-def analyze_image(pil_image, beam_width):
+CLASSES = [  # (Bengali name, English name, what the class covers, from Table 3.1 of the thesis)
+    ("মারাত্মক ক্ষয়ক্ষতি", "Severe Damage",
+     "ভেঙে পড়া ঘরবাড়ি, রাস্তা, গাছ, বিদ্যুতের খুঁটি বা যানবাহন",
+     "Damaged buildings, roads, trees, power lines or vehicles"),
+    ("উদ্ধার ও ত্রাণ কার্যক্রম", "Humanitarian Rescue",
+     "উদ্ধারকর্মী, নৌকায় উদ্ধার, ত্রাণ বিতরণ বা স্বেচ্ছাসেবকদের কাজ",
+     "Rescue workers, boat rescues, relief distribution or volunteers"),
+    ("ক্ষতিগ্রস্ত মানুষ", "Affected People",
+     "দুর্যোগে আটকে পড়া, আহত, নিখোঁজ বা ঘরছাড়া মানুষ",
+     "People who are stranded, injured, missing or displaced"),
+]
+COLORS = ["#dc2626", "#2563eb", "#d97706"]
+LOW_CONF = 0.70   # display rule only: below this the page asks for a human check (not a value tested in the thesis)
+BEAM = 3          # beam width used in the thesis evaluation
+EXAMPLES = sorted(os.path.join(HERE, "demo_images", f) for f in os.listdir(os.path.join(HERE, "demo_images"))
+                  if f.lower().endswith((".jpg", ".jpeg", ".png"))) if os.path.isdir(os.path.join(HERE, "demo_images")) else []
+
+
+def result_card(idx, p):
+    bn, en, desc_bn, desc_en = CLASSES[idx]
+    note = ""
+    if p < LOW_CONF:
+        note = ('<div class="warn">⚠️ মডেল এই ছবি নিয়ে নিশ্চিত নয়। একজন মানুষ দিয়ে যাচাই করুন।'
+                '<br><span class="en">The model is not confident about this photo. Please have a person check it.</span></div>')
+    return f"""
+<div class="card" style="border-left:6px solid {COLORS[idx]}">
+  <div class="kicker">ছবিতে প্রধানত দেখা যাচ্ছে <span class="en">· Mainly shows</span></div>
+  <div class="cls" style="color:{COLORS[idx]}">{bn}</div>
+  <div class="cls-en">{en}</div>
+  <div class="desc">{desc_bn}<br><span class="en">{desc_en}</span></div>
+  <div class="conf">মডেল কতটা নিশ্চিত <span class="en">· Confidence</span>: <b>{'&gt;99.9' if p >= 0.9995 else f'{p * 100:.1f}'}%</b></div>
+  {note}
+</div>"""
+
+
+def analyze_image(pil_image):
     if pil_image is None:
-        return "⚠️ Please upload a disaster image.", {}, "—", None, "—"
+        return ('<div class="card">⬅️ আগে একটি ছবি দিন। <span class="en">Please add a photo first.</span></div>',
+                None, None, "")
     pv = predictor.transform(pil_image.convert("RGB")).unsqueeze(0).to(DEVICE)
-
-    # Task 1: classification (image + fixed placeholder text) + Grad-CAM explanation
     idx, probs, heatmap = classify_with_gradcam(pv)
+    prob_dict = {f"{CLASSES[i][0]} ({CLASSES[i][1]})": float(probs[i]) for i in range(3)}
+    return result_card(idx, float(probs[idx])), prob_dict, heatmap, ""   # clears text from an earlier photo
 
-    # Task 2: text from the v3 decoder - shown exactly as generated, never edited
-    caption = generate_caption(pv, int(beam_width))
 
-    prob_dict = {LABELS[i]: float(probs[i]) for i in range(3)}
-    return f"{EMOJI[idx]}  {LABELS[idx]}", prob_dict, f"{probs[idx] * 100:.2f}%", heatmap, caption
+def make_text(pil_image):
+    if pil_image is None:
+        return "আগে একটি ছবি দিন। / Please add a photo first."
+    pv = predictor.transform(pil_image.convert("RGB")).unsqueeze(0).to(DEVICE)
+    return generate_caption(pv, BEAM)   # shown exactly as generated, never edited
 
 
 # ─────────────────────────────────────────────────────────────
-# 3.  Gradio UI (custom dark CSS)
+# 3.  Gradio UI (light theme, Bengali first with English underneath)
 # ─────────────────────────────────────────────────────────────
 CUSTOM_CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@700;900&display=swap');
-
-/* ── Global reset ── */
-*, *::before, *::after { box-sizing: border-box; }
-
-body, .gradio-container {
-    background: #0a0c14 !important;
-    font-family: 'Inter', sans-serif;
-    color: #e2e8f0 !important;
-}
-
-/* ── Header banner ── */
-#header-banner {
-    background: linear-gradient(135deg, #1a1f36 0%, #0f1526 50%, #12192f 100%);
-    border: 1px solid rgba(99,102,241,0.25);
-    border-radius: 16px;
-    padding: 32px 40px 24px;
-    margin-bottom: 24px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-}
-#header-banner::before {
-    content: '';
-    position: absolute;
-    top: -60px; left: -60px;
-    width: 220px; height: 220px;
-    background: radial-gradient(circle, rgba(99,102,241,0.18) 0%, transparent 70%);
-    pointer-events: none;
-}
-#header-banner::after {
-    content: '';
-    position: absolute;
-    bottom: -40px; right: -40px;
-    width: 180px; height: 180px;
-    background: radial-gradient(circle, rgba(251,113,133,0.12) 0%, transparent 70%);
-    pointer-events: none;
-}
-
-#banner-title {
-    font-family: 'Outfit', sans-serif;
-    font-size: 2.2rem;
-    font-weight: 900;
-    background: linear-gradient(90deg, #818cf8 0%, #a78bfa 40%, #fb7185 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    margin: 0 0 8px;
-    letter-spacing: -0.5px;
-}
-#banner-sub {
-    font-size: 0.95rem;
-    color: #94a3b8;
-    margin: 0;
-    line-height: 1.6;
-}
-
-/* ── Panel cards ── */
-.panel-card {
-    background: #111827 !important;
-    border: 1px solid rgba(255,255,255,0.07) !important;
-    border-radius: 14px !important;
-    padding: 20px !important;
-}
-
-/* ── Upload zone ── */
-#upload-zone {
-    border: 2px dashed rgba(99,102,241,0.45) !important;
-    border-radius: 14px !important;
-    background: #0d1117 !important;
-    transition: border-color 0.3s;
-    min-height: 260px !important;
-}
-#upload-zone:hover {
-    border-color: rgba(167,139,250,0.7) !important;
-}
-
-/* ── Run button ── */
-#run-btn {
-    background: linear-gradient(135deg, #6366f1, #a855f7) !important;
-    border: none !important;
-    border-radius: 10px !important;
-    color: #fff !important;
-    font-weight: 700 !important;
-    font-size: 1rem !important;
-    padding: 14px 28px !important;
-    transition: opacity 0.2s, transform 0.15s !important;
-    box-shadow: 0 4px 20px rgba(99,102,241,0.35) !important;
-    cursor: pointer !important;
-    width: 100% !important;
-}
-#run-btn:hover  { opacity: 0.88 !important; transform: translateY(-1px) !important; }
-#run-btn:active { transform: translateY(0)   !important; }
-
-/* ── Beam slider ── */
-#beam-slider input { accent-color: #818cf8; }
-
-/* ── Result label box ── */
-#label-result textarea, #label-result input {
-    background: #1e2538 !important;
-    border: 1px solid rgba(99,102,241,0.3) !important;
-    color: #e2e8f0 !important;
-    border-radius: 10px !important;
-    font-size: 1.1rem !important;
-    font-weight: 600 !important;
-    text-align: center !important;
-    padding: 16px !important;
-}
-
-/* ── Confidence text ── */
-#conf-result textarea, #conf-result input {
-    background: #1e2538 !important;
-    border: 1px solid rgba(251,113,133,0.3) !important;
-    color: #fb7185 !important;
-    border-radius: 10px !important;
-    font-size: 1.4rem !important;
-    font-weight: 700 !important;
-    text-align: center !important;
-    padding: 16px !important;
-}
-
-/* ── Caption box ── */
-#caption-result textarea, #caption-result input {
-    background: #111827 !important;
-    border: 1px solid rgba(16,185,129,0.25) !important;
-    color: #6ee7b7 !important;
-    border-radius: 10px !important;
-    font-size: 1rem !important;
-    padding: 14px !important;
-    line-height: 1.7 !important;
-}
-
-/* ── Bar chart ── */
-#prob-chart {
-    background: #111827 !important;
-    border-radius: 12px !important;
-    border: 1px solid rgba(255,255,255,0.06) !important;
-}
-
-/* ── Section labels ── */
-label { color: #94a3b8 !important; font-size: 0.78rem !important; text-transform: uppercase !important; letter-spacing: 0.08em !important; }
-
-/* ── Examples row ── */
-.examples-holder td { border-color: rgba(255,255,255,0.06) !important; }
-
-/* ── Footer ── */
-#footer-note {
-    text-align: center;
-    color: #475569;
-    font-size: 0.78rem;
-    margin-top: 20px;
-}
+body, .gradio-container { background:#f7f8fb !important; color:#1f2937 !important;
+  font-family:'Noto Sans Bengali','Nirmala UI','Segoe UI',sans-serif !important; }
+.gradio-container { max-width:1200px !important; margin:auto; }
+.en { color:#6b7280; font-size:.85em; }
+#hero { text-align:center; padding:28px 16px 18px; background:#fff; border:1px solid #e5e7eb; border-radius:14px; }
+#hero h1 { font-size:2.2rem; margin:0; color:#312e81; }
+#hero .sub { font-size:1.15rem; margin:6px 0 2px; }
+#hero .steps { margin-top:14px; font-size:1rem; }
+.card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:18px 20px; font-size:1.05rem; }
+.kicker { color:#4b5563; font-size:.95rem; }
+.cls { font-size:2rem; font-weight:700; line-height:1.3; margin-top:4px; }
+.cls-en { font-size:1.05rem; color:#374151; margin-bottom:8px; }
+.desc { margin:6px 0 10px; }
+.conf { font-size:1.1rem; }
+.warn { margin-top:12px; background:#fef3c7; border:1px solid #f59e0b; border-radius:8px; padding:10px 12px; }
+.legend { font-size:.95rem; line-height:1.6; }
+.note { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:14px 18px; font-size:.95rem; line-height:1.7; }
+#run-btn { font-size:1.1rem !important; }
 """
 
-BANNER_HTML = """
-<div id="header-banner">
-  <p id="banner-title">🛰️ DRISHTI-Bn</p>
-  <p id="banner-sub">
-    Explainable disaster-image severity classification &amp; experimental Bengali text generation<br>
-    ViT-Base/16 &nbsp;+&nbsp; BanglaBERT &nbsp;+&nbsp; LoRA (r = 8) &nbsp;|&nbsp; Grad-CAM explanation
-  </p>
-</div>
-"""
+HERO = """
+<div id="hero">
+  <h1>DRISHTI-Bn</h1>
+  <div class="sub">দুর্যোগের ছবি দেখে তিন ধরনের তথ্য চেনার একটি গবেষণা মডেল</div>
+  <div class="en">A research model that sorts disaster photos into three humanitarian categories</div>
+  <div class="steps">① ছবি দিন &nbsp;→&nbsp; ② বিশ্লেষণ করুন &nbsp;→&nbsp; ③ ফলাফল ও মডেল ছবির কোথায় দেখেছে
+    <br><span class="en">① Add a photo → ② Analyze → ③ See the result and where the model looked</span></div>
+</div>"""
+
+LEGEND = """
+<div class="legend">🔴 <b>লাল / হলুদ</b>: যে অংশ সিদ্ধান্তে সবচেয়ে বেশি প্রভাব ফেলেছে &nbsp; 🔵 <b>নীল</b>: কম প্রভাব<br>
+<span class="en">Red / yellow: parts that influenced the decision most · Blue: little influence.
+This shows where the model looked, not whether its answer is right.</span></div>"""
+
+NOTE = """
+<div class="note"><b>⚠️ জেনে রাখুন <span class="en">· Please note</span></b><br>
+• এটি একটি স্নাতক গবেষণার ডেমো, জরুরি সেবার কাজে ব্যবহারের জন্য নয়।
+<span class="en">This is a research demo, not a tool for emergency use.</span><br>
+• মডেলটি মূলত ২০১৭ সালের আমেরিকা ও ক্যারিবীয় অঞ্চলের ঘূর্ণিঝড়ের ছবিতে শেখানো, তাই বাংলাদেশের ছবিতে ভুল হতে পারে।
+<span class="en">It was trained mostly on 2017 hurricane photos from the US and the Caribbean.</span><br>
+• দুর্যোগের ছবি না দিলেও মডেল তিনটির একটি বেছে নেবে।
+<span class="en">It always picks one of the three categories, even for a photo that is not about a disaster.</span><br>
+• "ক্ষতিগ্রস্ত মানুষ" শ্রেণিতে মডেল সবচেয়ে বেশি ভুল করে।
+<span class="en">"Affected People" is the category with the most mistakes.</span></div>"""
 
 with gr.Blocks(title="DRISHTI-Bn Demo") as demo:
-
-    gr.HTML(BANNER_HTML)
-
+    gr.HTML(HERO)
     with gr.Row(equal_height=False):
-
-        # ── LEFT COLUMN ─────────────────────────────────
-        with gr.Column(scale=4):
-            gr.Markdown("### 📷 Upload Disaster Image")
-            image_input = gr.Image(
-                type="pil",
-                label="Drop an image or click to upload",
-                elem_id="upload-zone",
-                height=300,
-            )
-            beam_slider = gr.Slider(
-                minimum=1, maximum=5, step=1, value=3,
-                label="Beam Search Width  (1 = Greedy, 3–5 = Beam Search)",
-                elem_id="beam-slider",
-            )
-            run_btn = gr.Button("⚡  Analyze Disaster Scene", elem_id="run-btn", variant="primary")
-
-        # ── RIGHT COLUMN ────────────────────────────────
         with gr.Column(scale=5):
-            gr.Markdown("### 🔎 Analysis Results")
+            gr.Markdown("### ① দুর্যোগের ছবি দিন <span class='en'>· Add a disaster photo</span>")
+            image_input = gr.Image(type="pil", label="ছবি টেনে আনুন বা ক্লিক করুন / Drop or click to upload",
+                                   height=320, sources=["upload", "clipboard"])
+            run_btn = gr.Button("② ছবিটি বিশ্লেষণ করুন  ·  Analyze", variant="primary", elem_id="run-btn")
+            if EXAMPLES:
+                gr.Examples(EXAMPLES, inputs=image_input,
+                            label="নমুনা ছবি, ক্লিক করে বেছে নিন / Sample photos (click one, then Analyze)")
+        with gr.Column(scale=6):
+            gr.Markdown("### ③ ফলাফল <span class='en'>· Result</span>")
+            card_out = gr.HTML('<div class="card">ফলাফল এখানে দেখা যাবে। <span class="en">The result will appear here.</span></div>')
+            prob_out = gr.Label(label="তিনটি শ্রেণির সম্ভাবনা / Chance for each category", num_top_classes=3)
+            gr.Markdown("### মডেল ছবির কোথায় দেখেছে <span class='en'>· Where the model looked</span>")
+            cam_out = gr.Image(label="রঙিন মানচিত্র / Heat map (Grad-CAM)", height=300, interactive=False)
+            gr.HTML(LEGEND)
 
-            with gr.Row():
-                label_out = gr.Textbox(
-                    label="Predicted Severity Class",
-                    elem_id="label-result",
-                    interactive=False,
-                    lines=1,
-                )
-                conf_out = gr.Textbox(
-                    label="Confidence Score",
-                    elem_id="conf-result",
-                    interactive=False,
-                    lines=1,
-                )
+    with gr.Accordion("🧪 গবেষণার পরীক্ষামূলক অংশ: স্বয়ংক্রিয় বাংলা লেখা  ·  Experimental: generated Bengali text",
+                      open=False):
+        gr.Markdown("মডেলের দ্বিতীয় অংশ ছবির জন্য বাংলা লেখা তৈরি করার চেষ্টা করে। এটি অনুবাদ করা টুইট থেকে শিখেছে, "
+                    "তাই ছবির বর্ণনা না দিয়ে টুইটের মতো লেখা (হ্যাশট্যাগ, লিংকের অংশ, ঘূর্ণিঝড়ের নাম) তৈরি করে। "
+                    "থিসিসে এটি একটি নেতিবাচক ফলাফল হিসেবে দেখানো হয়েছে। লেখাটি কোনো পরিবর্তন ছাড়াই দেখানো হয়।\n\n"
+                    "<span class='en'>The second part of the model tries to write Bengali text for the photo. It learned "
+                    "from translated tweets, so it produces tweet-like text (hashtags, link fragments, hurricane names) "
+                    "instead of describing the photo. The thesis reports this as a negative result. "
+                    "The text is shown exactly as generated.</span>")
+        text_btn = gr.Button("লেখা তৈরি করুন  ·  Generate text")
+        text_out = gr.Textbox(label="মডেলের তৈরি লেখা (অপরিবর্তিত) / Generated text (unedited)",
+                              lines=3, interactive=False)
 
-            prob_out = gr.Label(
-                label="Class Probability Distribution",
-                num_top_classes=3,
-                elem_id="prob-chart",
-            )
+    with gr.Accordion("ℹ️ মডেল সম্পর্কে  ·  About the model", open=False):
+        gr.Markdown("ViT-Base/16 (ছবি) ও BanglaBERT (লেখা), LoRA দিয়ে মাত্র ১৩.৮ লাখ প্যারামিটার প্রশিক্ষিত। "
+                    "টুইট-ভিত্তিক বিভাজনের টেস্ট সেটে তিন seed-এ Macro F1 75.69 ± 1.33%। ডেমোতে কোনো টুইট নেই, তাই ছবির সঙ্গে "
+                    "একটি নির্দিষ্ট লেখা (\"বন্যা পরিস্থিতি\") দেওয়া হয়; মডেল মূলত ছবি দেখেই সিদ্ধান্ত নেয়, তাই এতে ফল কমে না।\n\n"
+                    "<span class='en'>ViT-Base/16 (image) and BanglaBERT (text), adapted with LoRA, training only 1.38 M "
+                    "parameters. Macro F1 75.69 ± 1.33% over three seeds on the tweet-grouped test set. The demo has no "
+                    "tweet, so a fixed text is used; the model is image-driven, so this does not lower accuracy. "
+                    "Heat map: Grad-CAM on the last ViT block.</span>")
+    gr.HTML(NOTE)
 
-            gr.Markdown("### 🔥 Grad-CAM — image regions behind the prediction")
-            cam_out = gr.Image(label="Grad-CAM overlay (red = strongest evidence)", height=260,
-                               interactive=False)
-
-            gr.Markdown("### 🌐 Task 2 — Bengali text generation (experimental)")
-            gr.Markdown("⚠️ *The decoder was trained on machine-translated tweets, so it imitates tweet style "
-                        "(hashtags, mentions, URL fragments) rather than describing the image. "
-                        "Output is shown unedited.*")
-            caption_out = gr.Textbox(
-                label="Generated Bengali text (unedited model output)",
-                elem_id="caption-result",
-                interactive=False,
-                lines=3,
-            )
-
-    # ── How to use ──────────────────────────────────────
-    with gr.Accordion("📖  How to Use  |  কীভাবে ব্যবহার করবেন", open=False):
-        gr.Markdown("""
-**English:**
-1. Upload a disaster image (the model was trained on hurricane/flood images from CrisisMMD)
-2. Choose the beam width for text generation (1 = greedy)
-3. Click **Analyze Disaster Scene**. Classification uses the image plus a fixed placeholder text,
-   because no tweet is available here; this does not lower accuracy (the model is image-driven).
-
-**বাংলা:**
-1. দুর্যোগের একটি ছবি আপলোড করুন (মডেলটি CrisisMMD-এর ঘূর্ণিঝড়/বন্যার ছবিতে প্রশিক্ষিত)
-2. লেখা তৈরির জন্য Beam Width বেছে নিন (1 = greedy)
-3. **Analyze** বোতামে ক্লিক করুন। শ্রেণিবিন্যাসে ছবির সঙ্গে একটি নির্দিষ্ট placeholder লেখা ব্যবহৃত হয়।
-
-**Models:** classification — CLS-Only (ViT-Base/16 + BanglaBERT + LoRA r = 8), grouped-split Macro F1 75.69 ± 1.33%; text — multi-task v3 with a 3-layer Transformer decoder.
-        """)
-
-    gr.HTML('<div id="footer-note">DRISHTI-Bn &nbsp;|&nbsp; Thesis Research Demo &nbsp;|&nbsp; All rights reserved</div>')
-
-    # ── Wire up ─────────────────────────────────────────
-    run_btn.click(
-        fn=analyze_image,
-        inputs=[image_input, beam_slider],
-        outputs=[label_out, prob_out, conf_out, cam_out, caption_out],
-    )
+    run_btn.click(analyze_image, inputs=image_input, outputs=[card_out, prob_out, cam_out, text_out])
+    text_btn.click(make_text, inputs=image_input, outputs=text_out)
 
 # ─────────────────────────────────────────────────────────────
 # 4.  Launch
 # ─────────────────────────────────────────────────────────────
+# Gradio follows the browser's dark mode; reload once with ?__theme=light so the page always stays light
+FORCE_LIGHT = """<script>(() => { const u = new URL(window.location.href);
+  if (u.searchParams.get('__theme') !== 'light') { u.searchParams.set('__theme', 'light'); window.location.replace(u.href); } })();</script>"""
+
 if __name__ == "__main__":
-    demo.launch(share=False, server_port=7860, show_error=True, css=CUSTOM_CSS)
+    demo.launch(server_port=7860, show_error=True, inbrowser=True, css=CUSTOM_CSS,
+                theme=gr.themes.Soft(primary_hue="indigo"),
+                head=FORCE_LIGHT)
