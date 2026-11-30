@@ -163,7 +163,7 @@ pip install -r requirements.txt
 python app.py        # http://127.0.0.1:7860
 ```
 
-The demo page (green and white theme, Bengali with English underneath) shows the predicted category with a plain-language
+The demo page (white page with a bottle-green accent, Bengali with English underneath) shows the predicted category with a plain-language
 description, the confidence (with a "please check" note below 70%), the class probabilities and a Grad-CAM heat map.
 The **unedited** output of the text decoder is in a collapsed "experimental" section and is generated on request.
 On Windows, `run_demo.bat` starts it and opens the browser. Optional sample photos go in `demo_images/` (not in git).
