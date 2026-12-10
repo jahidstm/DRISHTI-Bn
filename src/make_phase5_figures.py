@@ -31,21 +31,26 @@ res = pd.read_csv(R("results", "defense_fixes", "phase3", "phase3_seed_results.c
 order = [("ViT-Only (last 2 blocks + pooler)", "ViT-Only\n(ViT-Base, last 2 blocks)"),
          ("CrisisViT-style (ViT-L, last 4 blocks + pooler)", "CrisisViT-style\n(ViT-Large, last 4 blocks)"),
          ("CLS-Only (ViT+BanglaBERT+LoRA r=8)", "DRISHTI-Bn\n(ViT-Base + BanglaBERT, LoRA r = 8)")]
-fig, ax = plt.subplots(figsize=(7.2, 3.6))
+fig, ax = plt.subplots(figsize=(7.4, 3.6))
 for y, (key, label) in enumerate(order):
     g = res[res.model == key]
     m = g.macro_f1.mean(); s = g.macro_f1.std(ddof=1) if len(g) > 1 else 0
     ours = key.startswith("CLS-Only")
     ax.barh(y, m, height=0.55, color=BLUE if ours else LIGHTGRAY, zorder=2)
     if len(g) > 1:
-        ax.errorbar(m, y, xerr=s, color=INK, capsize=4, lw=1.2, zorder=3)
-    ax.scatter(g.macro_f1, [y] * len(g), s=22, color=INK, zorder=4, edgecolor=SURFACE, linewidth=0.8)
+        ax.errorbar(m, y, xerr=s, color="#000000", capsize=4, lw=1.4, zorder=3)
+    ax.scatter(g.macro_f1, [y] * len(g), s=24, color="#000000", zorder=4, edgecolor=SURFACE, linewidth=0.8)
     params = g.trainable_params.iloc[0] / 1e6
     txt = f"{m:.2f}" + (f" ± {s:.2f}" if len(g) > 1 else " (1 seed)") + f"   |   {params:.2f}M trainable"
-    ax.text(78.2, y, txt, va="center", fontsize=10, color=INK)
-ax.set_yticks(range(len(order))); ax.set_yticklabels([l for _, l in order])
+    ax.text(78.2, y, txt, va="center", fontsize=10.5, fontweight="bold", color="#000000")
+ax.set_yticks(range(len(order)))
+ax.set_yticklabels([l for _, l in order], fontsize=11.5, fontweight="bold", color="#000000")
 ax.set_xlim(65, 78); ax.set_xticks(range(65, 79, 2))
-ax.set_xlabel("Macro F1 (%) on the grouped test set (n = 375)")
+for lbl in ax.get_xticklabels():
+    lbl.set_fontsize(11); lbl.set_fontweight("bold"); lbl.set_color("#000000")
+for spine in ("bottom", "left"):
+    ax.spines[spine].set_color("#000000")
+ax.set_xlabel("Macro F1 (%) on the grouped test set (n = 375)", fontsize=12, fontweight="bold", color="#000000")
 ax.xaxis.grid(True, color=GRID, zorder=0); ax.set_axisbelow(True)
 plt.tight_layout()
 plt.savefig(R("figures", "figure_4_2_baseline_comparison_grouped.png"), bbox_inches="tight"); plt.close()

@@ -74,7 +74,7 @@ only at chance level (IoU 0.059 vs 0.054), so it explains caption generation onl
 
 **Caption generation (Multi-Task v3)** — sacreBLEU 14.38 / chrF 14.19 on raw tweet references, 0.11 / 8.46
 after removing URLs, hashtags and mentions; below a random-tweet baseline. 96.8% of outputs contain URL
-fragments. Human evaluation (100 samples, 3 annotators, old v2 captions): model 1.24–1.58 / 5 vs reference
+fragments. Human evaluation (100 samples, 3 annotators, old v2 captions): model 1.23–1.58 / 5 vs reference
 3.08–3.42 / 5; reference preferred in 94.9% of judgements.
 
 **Bangladesh external test (preliminary)** — Macro F1 81.98% (95% CI 76.1–87.2), accuracy 89.85%,
