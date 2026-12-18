@@ -37,7 +37,7 @@ DRISHTI-Bn puts each photo into one of three classes:
 
 ## What I did
 
-1. **Built a Bengali multimodal dataset.** I took 3,755 humanitarian images from [CrisisMMD](https://crisisnlp.qcri.org/crisismmd) and machine-translated their tweets into Bengali.
+1. **Built a Bengali multimodal dataset.** I took 3,755 humanitarian images from [CrisisMMD](https://huggingface.co/datasets/QCRI/CrisisMMD) and machine-translated their tweets into Bengali.
 2. **Removed data leakage.** The first random split had 21.3% of the test texts also present in training, because one tweet often carries several photos and retweets repeat the text. I grouped related samples (3,189 groups) and split by group. This lowered the score from 83.21% to 75.69%, but it made the result honest.
 3. **Trained a parameter-efficient model.** ViT-Base/16 for the image and BanglaBERT for the text, both adapted with LoRA. Only 1.38M parameters (about 0.70% of the model) are trained.
 4. **Tested whether the model can be trusted.** A deletion test checks whether the Grad-CAM heat maps point at real evidence, and a calibration study checks whether the confidence scores are honest.
