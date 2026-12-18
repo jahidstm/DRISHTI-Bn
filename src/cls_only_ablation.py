@@ -27,7 +27,7 @@ Usage:
     python cls_only_ablation.py --epochs 10 --batch_size 16
 """
 
-import os, random, argparse
+import os, sys, random, argparse
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -36,16 +36,24 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import Dataset, DataLoader, Subset
-from torchvision import transforms
 from transformers import AutoModel, ViTModel, AutoTokenizer
 from peft import LoraConfig, get_peft_model
-from sklearn.model_selection import train_test_split
 from sklearn.metrics import (f1_score, precision_score,
                               recall_score, confusion_matrix)
 
+_SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+from data_loader import (
+    DEFAULT_GROUPED_SPLIT,
+    build_image_transform,
+    get_split_indices as _get_split_indices,
+)
+
 # ---------- Config -----------------------------------------------------------
-CSV_PATH    = "../data/processed/master_dataset_translated.csv"
-IMG_DIR     = "../data/processed/"
+ROOT_DIR    = os.path.dirname(_SRC_DIR)
+CSV_PATH    = os.path.join(ROOT_DIR, "data", "processed", "master_dataset_translated.csv")
+IMG_DIR     = os.path.join(ROOT_DIR, "data", "processed")
 LABEL_NAMES = ["Severe_Damage", "Humanitarian_Rescue", "Affected_People"]
 LABEL_MAP   = {n: i for i, n in enumerate(LABEL_NAMES)}
 RANDOM_SEED = 42
@@ -81,7 +89,7 @@ def seed_worker(worker_id):
 
 # ---------- Dataset (Multimodal: image + text) --------------------------------
 class MultimodalDataset(Dataset):
-    def __init__(self, csv_file, root_dir, tokenizer, max_len=MAX_LEN):
+    def __init__(self, csv_file, root_dir, tokenizer, max_len=MAX_LEN, norm="vit", transform=None):
         self.df       = pd.read_csv(csv_file)
         self.root_dir = root_dir
         self.tokenizer= tokenizer
@@ -100,12 +108,7 @@ class MultimodalDataset(Dataset):
         self.df[self.text_col] = self.df[self.text_col].fillna("").astype(str)
         self.df["label_id"] = self.df["macro_label"].map(LABEL_MAP)
 
-        self.transform = transforms.Compose([
-            transforms.Resize((224, 224)),
-            transforms.ToTensor(),
-            transforms.Normalize([0.485, 0.456, 0.406],
-                                 [0.229, 0.224, 0.225])
-        ])
+        self.transform = transform if transform is not None else build_image_transform(norm=norm)
 
     def __len__(self): return len(self.df)
 
@@ -131,15 +134,10 @@ class MultimodalDataset(Dataset):
         }
 
 
-def get_split_indices(csv_path, rs=42):
-    df   = pd.read_csv(csv_path)
-    lbls = df["macro_label"].values
-    idx  = list(range(len(df)))
-    tr, tmp = train_test_split(idx, test_size=0.2, stratify=lbls,
-                               random_state=rs)
-    vl, ts  = train_test_split(tmp, test_size=0.5, stratify=lbls[tmp],
-                               random_state=rs)
-    return tr, vl, ts
+def get_split_indices(csv_path, rs=42, use_grouped=True, split_csv=DEFAULT_GROUPED_SPLIT):
+    return _get_split_indices(
+        csv_path, random_state=rs, use_grouped=use_grouped, split_csv=split_csv
+    )
 
 
 # ---------- LoRA target detection (works across HF model versions) ------------
@@ -177,44 +175,50 @@ class PositionalEncoding(nn.Module):
 
 class DisasterNetAblation(nn.Module):
     """
-    DisasterNet-v2 architecture, IDENTICAL to model.py.
-    Only the training loop changes (lambda_cap = 0).
+    DRISHTI-Bn CLS-Only architecture.
+    Note: `include_decoder=True` is kept as default solely so legacy checkpoints
+    (e.g. models/cls_only_grouped_s42.pt loaded by app.py / bd_external_eval.py)
+    load with strict=True; new training runs should pass `include_decoder=False`.
     """
-    def __init__(self, num_classes=3, vocab_size=VOCAB_SIZE):
+    def __init__(self, num_classes=3, vocab_size=VOCAB_SIZE,
+                 lora_r=8, lora_alpha=16, use_lora=True,
+                 train_pooler=False, include_decoder=True):
         super().__init__()
+        self.include_decoder = include_decoder
         # --- Encoders ---
         self.vision_encoder = ViTModel.from_pretrained(
             "google/vit-base-patch16-224-in21k")
         self.text_encoder   = AutoModel.from_pretrained(BERT_ID)
 
-        # LoRA (same config as DisasterNet-v2)
-        print("[+] Injecting LoRA adapters...")
+        if use_lora:
+            print(f"[+] Injecting LoRA adapters (r={lora_r}, alpha={lora_alpha}, train_pooler={train_pooler})...")
+            vit_target  = _find_lora_targets(self.vision_encoder, ["query", "value", "q_proj", "v_proj"])
+            bert_target = _find_lora_targets(self.text_encoder,  ["query", "value", "q_proj", "v_proj"])
+            print(f"    ViT  LoRA targets : {vit_target}")
+            print(f"    BERT LoRA targets : {bert_target}")
 
-        # Detect actual attention module names in ViT
-        vit_target = _find_lora_targets(self.vision_encoder, ["query", "value", "q_proj", "v_proj"])
-        bert_target = _find_lora_targets(self.text_encoder,  ["query", "value", "q_proj", "v_proj"])
-        print(f"    ViT  LoRA targets : {vit_target}")
-        print(f"    BERT LoRA targets : {bert_target}")
+            vit_kwargs = dict(
+                r=lora_r, lora_alpha=lora_alpha,
+                target_modules=vit_target,
+                lora_dropout=0.1, bias="none",
+            )
+            if train_pooler:
+                vit_kwargs["modules_to_save"] = ["pooler"]
+            vit_lora = LoraConfig(**vit_kwargs)
+            bert_lora = LoraConfig(
+                r=lora_r, lora_alpha=lora_alpha,
+                target_modules=bert_target,
+                lora_dropout=0.1, bias="none"
+            )
+            self.vision_encoder = get_peft_model(self.vision_encoder, vit_lora)
+            self.text_encoder   = get_peft_model(self.text_encoder,   bert_lora)
+        else:
+            for p in self.vision_encoder.parameters():
+                p.requires_grad = False
+            for p in self.text_encoder.parameters():
+                p.requires_grad = False
 
-        vit_lora = LoraConfig(
-            r=8, lora_alpha=16,
-            target_modules=vit_target,
-            lora_dropout=0.1, bias="none"
-        )
-        bert_lora = LoraConfig(
-            r=8, lora_alpha=16,
-            target_modules=bert_target,
-            lora_dropout=0.1, bias="none"
-        )
-        self.vision_encoder = get_peft_model(self.vision_encoder, vit_lora)
-        self.text_encoder   = get_peft_model(self.text_encoder,   bert_lora)
-
-        trainable = sum(p.numel() for p in self.parameters() if p.requires_grad)
-        total     = sum(p.numel() for p in self.parameters())
-        print(f"[+] LoRA partial FT -- Trainable: {trainable:,} / {total:,} "
-              f"({100*trainable/total:.2f}%)")
-
-        # --- Fusion Classifier (identical to model.py) ---
+        # --- Fusion Classifier ---
         self.classifier = nn.Sequential(
             nn.Linear(768 + 768, 512),
             nn.BatchNorm1d(512),
@@ -223,17 +227,23 @@ class DisasterNetAblation(nn.Module):
             nn.Linear(512, num_classes)
         )
 
-        # --- Caption Decoder (kept in arch; not trained in this ablation) ---
-        self.d_model          = 768
-        self.decoder_embedding= nn.Embedding(vocab_size, self.d_model)
-        self.pos_encoder      = PositionalEncoding(self.d_model)
-        decoder_layer = nn.TransformerDecoderLayer(
-            d_model=768, nhead=8, dim_feedforward=2048,
-            dropout=0.1, batch_first=True
-        )
-        self.caption_decoder  = nn.TransformerDecoder(decoder_layer,
-                                                       num_layers=3)
-        self.vocab_projector  = nn.Linear(self.d_model, vocab_size)
+        # --- Caption Decoder (legacy strict=True compatibility only; off for new runs) ---
+        if include_decoder:
+            self.d_model          = 768
+            self.decoder_embedding= nn.Embedding(vocab_size, self.d_model)
+            self.pos_encoder      = PositionalEncoding(self.d_model)
+            decoder_layer = nn.TransformerDecoderLayer(
+                d_model=768, nhead=8, dim_feedforward=2048,
+                dropout=0.1, batch_first=True
+            )
+            self.caption_decoder  = nn.TransformerDecoder(decoder_layer,
+                                                           num_layers=3)
+            self.vocab_projector  = nn.Linear(self.d_model, vocab_size)
+
+        trainable = sum(p.numel() for p in self.parameters() if p.requires_grad)
+        total     = sum(p.numel() for p in self.parameters())
+        print(f"[+] CLS-Only model ready -- Trainable: {trainable:,} / {total:,} "
+              f"({100*trainable/total:.2f}%)")
 
     def forward_cls(self, pixel_values, input_ids, attention_mask):
         """Classification forward (used in this ablation)."""
@@ -325,28 +335,36 @@ def main():
     ap.add_argument("--epochs",     type=int,   default=EPOCHS)
     ap.add_argument("--batch_size", type=int,   default=BATCH_SIZE)
     ap.add_argument("--lr",         type=float, default=LR)
+    ap.add_argument("--seed",       type=int,   default=RANDOM_SEED)
+    ap.add_argument("--lora_r",     type=int,   default=8)
+    ap.add_argument("--norm",       type=str,   default="vit", choices=["vit", "imagenet"])
+    ap.add_argument("--include_decoder", action="store_true",
+                    help="Include unused caption decoder (legacy checkpoint compat only).")
+    ap.add_argument("--legacy_split", action="store_true",
+                    help="Use legacy random split instead of grouped split.")
     ap.add_argument("--no_amp",     action="store_true")
     args = ap.parse_args()
 
-    set_seed(RANDOM_SEED)
+    set_seed(args.seed)
     use_amp = (not args.no_amp) and (DEVICE.type == "cuda")
     scaler  = torch.amp.GradScaler("cuda") if use_amp else None
 
     print(f"\n{'='*62}")
-    print(f"  DRISHTI-XAI -- Task 1.1: Ablation -- CLS-Only (λ_cap=0)")
-    print(f"  Architecture: DisasterNet-v2 (ViT+BanglaBERT+LoRA)")
-    print(f"  Loss: L = {LAMBDA_CLS}*L_cls + {LAMBDA_CAP}*L_cap  (cap DISABLED)")
-    print(f"  Device: {DEVICE}  |  Seed: {RANDOM_SEED}  |  AMP: {use_amp}")
+    print(f"  DRISHTI-Bn -- CLS-Only (Grouped Split, Q2 Clean)")
+    print(f"  Norm: {args.norm} | LoRA r={args.lora_r} | Decoder={args.include_decoder}")
+    print(f"  Device: {DEVICE} | Seed: {args.seed} | AMP: {use_amp}")
     print(f"{'='*62}\n")
 
     print("[+] Loading tokenizer (csebuetnlp/banglabert)...")
     tokenizer = AutoTokenizer.from_pretrained(BERT_ID)
 
-    dataset = MultimodalDataset(CSV_PATH, IMG_DIR, tokenizer)
-    tr_i, vl_i, ts_i = get_split_indices(CSV_PATH, RANDOM_SEED)
+    dataset = MultimodalDataset(CSV_PATH, IMG_DIR, tokenizer, norm=args.norm)
+    tr_i, vl_i, ts_i = get_split_indices(
+        CSV_PATH, rs=args.seed, use_grouped=not args.legacy_split
+    )
     print(f"[+] Split: Train={len(tr_i)} | Val={len(vl_i)} | Test={len(ts_i)}")
 
-    g = torch.Generator(); g.manual_seed(RANDOM_SEED)
+    g = torch.Generator(); g.manual_seed(args.seed)
     tr_ld = DataLoader(Subset(dataset, tr_i), batch_size=args.batch_size,
                        shuffle=True, num_workers=2, pin_memory=True,
                        worker_init_fn=seed_worker, generator=g)
@@ -355,7 +373,10 @@ def main():
     ts_ld = DataLoader(Subset(dataset, ts_i), batch_size=args.batch_size,
                        shuffle=False, num_workers=2, pin_memory=True)
 
-    model    = DisasterNetAblation(num_classes=3).to(DEVICE)
+    model    = DisasterNetAblation(
+        num_classes=3, lora_r=args.lora_r, lora_alpha=2 * args.lora_r,
+        include_decoder=args.include_decoder
+    ).to(DEVICE)
     crit_cls = nn.CrossEntropyLoss()
     opt      = optim.AdamW(
         [p for p in model.parameters() if p.requires_grad],
@@ -383,26 +404,8 @@ def main():
     print(f"\n[+] Best checkpoint: Epoch {best_ep} (Val Macro-F1={best_f1:.2f}%)")
     model.load_state_dict(best_st); model.to(DEVICE)
     tt, tp = evaluate(model, ts_ld)
-    f1 = report(tt, tp)
-
-    w = 62
-    print(f"\n{'='*w}")
-    print(f"  ABLATION SUMMARY -- Effect of λ_cap")
-    print(f"{'='*w}")
-    print(f"  {'Method':<44} {'Macro F1':>8}")
-    print(f"  {'-'*44} {'-'*8}")
-    print(f"  {'BanglaBERT-Only (no image)':<44} {'43.02%':>8}  <- Task 0.6")
-    print(f"  {'ViT-Only (no text)':<44} {'78.64%':>8}  <- Task 0.5")
-    print(f"  {'DisasterNet-v2 (λ_cls=1.0, λ_cap=0.5)':<44} {'77.95%':>8}  <- Task 0.3")
-    print(f"  {'CLS-Only Ablation (λ_cls=1.0, λ_cap=0)':<44} {f1:>7.2f}%  <- Task 1.1")
-    print(f"{'='*w}")
-    delta = f1 - 77.95
-    print(f"\n[!] λ_cap effect: {delta:+.2f}pp  (CLS-Only vs full DisasterNet-v2)")
-    if delta > 0:
-        print(f"[!] FINDING: Captioning loss HURTS classification (removing it helps by {delta:.2f}pp)")
-    else:
-        print(f"[!] FINDING: Captioning loss HELPS classification (removing it hurts by {abs(delta):.2f}pp)")
-    print()
+    f1 = report(tt, tp, title=f"CLS-Only (seed={args.seed}, norm={args.norm})")
+    print(f"\n[+] Final Grouped-Split Test Macro F1: {f1:.2f}%\n")
 
 
 if __name__ == "__main__":

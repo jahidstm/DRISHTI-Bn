@@ -36,7 +36,8 @@ def _find_lora_targets(model, candidates):
 
 
 class DisasterNetMultimodal(nn.Module):
-    def __init__(self, num_classes=3, vocab_size=32000, use_lora=True):
+    def __init__(self, num_classes=3, vocab_size=32000, use_lora=True,
+                 lora_r=8, lora_alpha=16, train_pooler=True):
         super(DisasterNetMultimodal, self).__init__()
         
         # --- TASK 1: THE ENCODERS (Vision & Text) ---
@@ -44,17 +45,22 @@ class DisasterNetMultimodal(nn.Module):
         self.text_encoder = AutoModel.from_pretrained("csebuetnlp/banglabert")
         
         if use_lora:
-            print("\n[+] Injecting LoRA Adapters into Vision & Text Encoders...")
-            vit_lora_config = LoraConfig(
-                r=8, lora_alpha=16,
+            print(f"\n[+] Injecting LoRA Adapters (r={lora_r}, alpha={lora_alpha}, train_pooler={train_pooler})...")
+            vit_kwargs = dict(
+                r=lora_r, lora_alpha=lora_alpha,
                 target_modules=_find_lora_targets(
                     self.vision_encoder, ["q_proj", "v_proj", "query", "value"]
                 ),
-                lora_dropout=0.1, bias="none", modules_to_save=["pooler"]
+                lora_dropout=0.1, bias="none",
             )
+            if train_pooler:
+                vit_kwargs["modules_to_save"] = ["pooler"]
+            vit_lora_config = LoraConfig(**vit_kwargs)
             text_lora_config = LoraConfig(
-                r=8, lora_alpha=16,
-                target_modules=_find_lora_targets(self.text_encoder, ["query", "value"]),
+                r=lora_r, lora_alpha=lora_alpha,
+                target_modules=_find_lora_targets(
+                    self.text_encoder, ["query", "value", "q_proj", "v_proj"]
+                ),
                 lora_dropout=0.1, bias="none"
             )
             self.vision_encoder = get_peft_model(self.vision_encoder, vit_lora_config)

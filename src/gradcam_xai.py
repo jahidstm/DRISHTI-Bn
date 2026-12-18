@@ -28,7 +28,7 @@ Output folder structure:
     └── gradcam_summary.csv
 """
 
-import os, random, argparse, math
+import os, sys, random, argparse, math
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -43,11 +43,20 @@ from torch.utils.data import Dataset, DataLoader, Subset
 from torchvision import transforms
 from transformers import AutoModel, ViTModel, AutoTokenizer
 from peft import LoraConfig, get_peft_model
-from sklearn.model_selection import train_test_split
+
+_SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+from data_loader import (
+    DEFAULT_GROUPED_SPLIT,
+    build_image_transform,
+    get_split_indices as _get_split_indices,
+)
 
 # ─── Config ──────────────────────────────────────────────────────────────────
-CSV_PATH    = "../data/processed/master_dataset_translated.csv"
-IMG_DIR     = "../data/processed/"
+ROOT_DIR    = os.path.dirname(_SRC_DIR)
+CSV_PATH    = os.path.join(ROOT_DIR, "data", "processed", "master_dataset_translated.csv")
+IMG_DIR     = os.path.join(ROOT_DIR, "data", "processed")
 LABEL_NAMES = ["Severe_Damage", "Humanitarian_Rescue", "Affected_People"]
 LABEL_MAP   = {n: i for i, n in enumerate(LABEL_NAMES)}
 RANDOM_SEED = 42
@@ -68,7 +77,7 @@ def set_seed(seed=42):
 
 # ─── Dataset ─────────────────────────────────────────────────────────────────
 class MultimodalDataset(Dataset):
-    def __init__(self, csv_file, root_dir, tokenizer, max_len=MAX_LEN):
+    def __init__(self, csv_file, root_dir, tokenizer, max_len=MAX_LEN, norm="vit", transform=None):
         self.df        = pd.read_csv(csv_file)
         self.root_dir  = root_dir
         self.tokenizer = tokenizer
@@ -87,12 +96,7 @@ class MultimodalDataset(Dataset):
         self.transform_vis = transforms.Compose([
             transforms.Resize((224, 224)),
         ])
-        self.transform = transforms.Compose([
-            transforms.Resize((224, 224)),
-            transforms.ToTensor(),
-            transforms.Normalize([0.485, 0.456, 0.406],
-                                 [0.229, 0.224, 0.225])
-        ])
+        self.transform = transform if transform is not None else build_image_transform(norm=norm)
 
     def __len__(self): return len(self.df)
 
@@ -118,13 +122,10 @@ class MultimodalDataset(Dataset):
             "true_label":    LABEL_NAMES[row["label_id"]],
         }
 
-def get_split_indices(csv_path, rs=42):
-    df   = pd.read_csv(csv_path)
-    lbls = df["macro_label"].values
-    idx  = list(range(len(df)))
-    tr, tmp = train_test_split(idx, test_size=0.2, stratify=lbls, random_state=rs)
-    vl, ts  = train_test_split(tmp, test_size=0.5, stratify=lbls[tmp], random_state=rs)
-    return tr, vl, ts
+def get_split_indices(csv_path, rs=42, use_grouped=True, split_csv=DEFAULT_GROUPED_SPLIT):
+    return _get_split_indices(
+        csv_path, random_state=rs, use_grouped=use_grouped, split_csv=split_csv
+    )
 
 # ─── LoRA target detection ────────────────────────────────────────────────────
 def _find_lora_targets(model, candidates):
@@ -151,8 +152,8 @@ class PositionalEncoding(nn.Module):
 
 
 class DisasterNetAblation(nn.Module):
-    """Task 1.1 CLS-Only architecture — best performing model (F1=83.21%)."""
-    def __init__(self, num_classes=3, vocab_size=VOCAB_SIZE):
+    """CLS-Only architecture (legacy decoder kept optional for strict=True compat)."""
+    def __init__(self, num_classes=3, vocab_size=VOCAB_SIZE, include_decoder=True):
         super().__init__()
         self.vision_encoder = ViTModel.from_pretrained(
             "google/vit-base-patch16-224-in21k")
@@ -173,15 +174,16 @@ class DisasterNetAblation(nn.Module):
             nn.Linear(768+768, 512), nn.BatchNorm1d(512),
             nn.ReLU(), nn.Dropout(0.3), nn.Linear(512, num_classes)
         )
-        self.d_model           = 768
-        self.decoder_embedding = nn.Embedding(vocab_size, self.d_model)
-        self.pos_encoder       = PositionalEncoding(self.d_model)
-        self.caption_decoder   = nn.TransformerDecoder(
-            nn.TransformerDecoderLayer(d_model=768, nhead=8,
-                                       dim_feedforward=2048,
-                                       dropout=0.1, batch_first=True),
-            num_layers=3)
-        self.vocab_projector   = nn.Linear(self.d_model, vocab_size)
+        if include_decoder:
+            self.d_model           = 768
+            self.decoder_embedding = nn.Embedding(vocab_size, self.d_model)
+            self.pos_encoder       = PositionalEncoding(self.d_model)
+            self.caption_decoder   = nn.TransformerDecoder(
+                nn.TransformerDecoderLayer(d_model=768, nhead=8,
+                                           dim_feedforward=2048,
+                                           dropout=0.1, batch_first=True),
+                num_layers=3)
+            self.vocab_projector   = nn.Linear(self.d_model, vocab_size)
 
     def forward_cls(self, pixel_values, input_ids, attention_mask):
         vis = self.vision_encoder(pixel_values=pixel_values).pooler_output
@@ -223,9 +225,12 @@ class ViTGradCAM:
                 "No ViTLayer found.\n"
                 "First 30 module names:\n" + "\n".join(f"  {n}" for n in all_names)
             )
-        name, block = vit_layers[-1]
+        # Hook the INPUT of the last ViT block (output of vit_layers[-2]).
+        # Hooking vit_layers[-1] output yields exact zero patch gradients because
+        # ViTPooler only reads the [CLS] token.
+        name, block = vit_layers[-2]
         print(f"[+] Grad-CAM: {len(vit_layers)} ViTLayer blocks found → "
-              f"hooking last block: '{name}'")
+              f"hooking input of last block (output of '{name}')")
         return block
 
     def generate(self, pixel_values, input_ids, attention_mask, target_class=None):
@@ -286,15 +291,10 @@ class ViTGradCAM:
         patch_grads = grads[1:, :]
         patch_acts  = acts[1:, :]
 
-        # Global avg pool over hidden dim → importance per patch → [196]
-        weights = patch_grads.mean(dim=1)
-
-        # Weighted activation sum → scalar per patch → [196]
-        cam = (patch_acts * weights.unsqueeze(1)).sum(dim=1)
-
-        # abs(): positive AND negative gradients দুটোই heatmap-এ contribute করে
-        # (ReLU ব্যবহার করলে সব zero হয়ে যায় কিছু layer-এ)
-        cam = cam.abs()
+        # Global avg pool over patches -> channel importance [768]
+        # Weighted sum over channels -> ReLU -> [196]
+        weights = patch_grads.mean(dim=0)
+        cam = torch.relu((patch_acts * weights).sum(dim=1))
 
         # Reshape to 14×14 patch grid
         side = int(math.sqrt(cam.shape[0]))   # 14 for ViT-Base/16
@@ -417,24 +417,29 @@ def main():
                     choices=["train", "val", "test"],
                     help="Which split to visualize (default: test)")
     ap.add_argument("--checkpoint",   type=str, default="best_cls_only.pt",
-                    help="Path to Task 1.1 trained checkpoint (default: best_cls_only.pt)")
+                    help="Path to CLS-Only checkpoint (default: best_cls_only.pt)")
+    ap.add_argument("--norm",         type=str, default="vit", choices=["vit", "imagenet"],
+                    help="Image normalization ('vit' 0.5/0.5 or 'imagenet' legacy).")
+    ap.add_argument("--legacy_split", action="store_true",
+                    help="Use legacy random split instead of grouped split.")
     args = ap.parse_args()
 
     set_seed(RANDOM_SEED)
     os.makedirs(args.output_dir, exist_ok=True)
 
     print(f"\n{'='*60}")
-    print(f"  DRISHTI-XAI -- Task 2.1: Grad-CAM Visualization")
-    print(f"  Model: DisasterNet-v2 CLS-Only (Task 1.1 best, F1=83.21%)")
-    print(f"  Device: {DEVICE} | Split: {args.split}")
+    print(f"  DRISHTI-Bn -- Grad-CAM Visualization (Input of Block 12)")
+    print(f"  Device: {DEVICE} | Split: {args.split} | Norm: {args.norm}")
     print(f"  Output: {args.output_dir}/")
     print(f"{'='*60}\n")
 
     # ── Load tokenizer & dataset
     print("[+] Loading tokenizer...")
     tokenizer = AutoTokenizer.from_pretrained(BERT_ID)
-    dataset   = MultimodalDataset(CSV_PATH, IMG_DIR, tokenizer)
-    tr_i, vl_i, ts_i = get_split_indices(CSV_PATH, RANDOM_SEED)
+    dataset   = MultimodalDataset(CSV_PATH, IMG_DIR, tokenizer, norm=args.norm)
+    tr_i, vl_i, ts_i = get_split_indices(
+        CSV_PATH, RANDOM_SEED, use_grouped=not args.legacy_split
+    )
     split_map  = {"train": tr_i, "val": vl_i, "test": ts_i}
     split_idx  = split_map[args.split]
     print(f"[+] Split: {args.split.upper()} = {len(split_idx)} samples")
