@@ -1,33 +1,21 @@
 import sys
 import os
+import argparse
 import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score, precision_score, recall_score, confusion_matrix
-from sklearn.model_selection import train_test_split
+
+from data_loader import get_split_indices
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-CSV_PATH    = '../data/processed/master_dataset_translated.csv'
+ROOT_DIR    = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CSV_PATH    = os.path.join(ROOT_DIR, 'data', 'processed', 'master_dataset_translated.csv')
 LABEL_NAMES = ['Severe_Damage', 'Humanitarian_Rescue', 'Affected_People']
 LABEL_MAP   = {name: i for i, name in enumerate(LABEL_NAMES)}
 RANDOM_SEED = 42
-
-
-def get_split_indices(csv_path, random_state=42):
-    """Mirrors the same 80/10/10 stratified split used in data_loader.py."""
-    df = pd.read_csv(csv_path)
-    labels = df['macro_label'].values
-    all_indices = list(range(len(df)))
-    train_idx, temp_idx = train_test_split(
-        all_indices, test_size=0.2, stratify=labels, random_state=random_state
-    )
-    temp_labels = labels[temp_idx]
-    val_idx, test_idx = train_test_split(
-        temp_idx, test_size=0.5, stratify=temp_labels, random_state=random_state
-    )
-    return train_idx, val_idx, test_idx
 
 
 
@@ -73,11 +61,18 @@ def print_cls_report(title: str, y_true, y_pred):
 # Main
 # ──────────────────────────────────────────────────────────────────────────────
 def main():
-    # ── Load CSV & compute stratified splits ──────────────────────────────────
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--legacy-split", action="store_true",
+                    help="Use legacy random split instead of leakage-free grouped split.")
+    args = ap.parse_args()
+
+    # ── Load CSV & compute leakage-free grouped splits ────────────────────────
     df = pd.read_csv(CSV_PATH)
     df['label_id'] = df['macro_label'].map(LABEL_MAP)
 
-    train_idx, val_idx, test_idx = get_split_indices(CSV_PATH, random_state=RANDOM_SEED)
+    train_idx, val_idx, test_idx = get_split_indices(
+        CSV_PATH, random_state=RANDOM_SEED, use_grouped=not args.legacy_split
+    )
 
     # Ground-truth labels for TEST split
     y_true = df.iloc[test_idx]['label_id'].values
@@ -129,14 +124,13 @@ def main():
 
     # ── Summary Comparison Table ──────────────────────────────────────────────
     print("\n" + "=" * 62)
-    print("  SUMMARY: Baseline vs. DisasterNet-v2")
+    print("  SUMMARY: Statistical Baselines (Grouped Split, n=375)")
     print("=" * 62)
     print(f"  {'Method':<28} {'Macro F1':>10}")
     print(f"  {'-'*28} {'-'*10}")
     for name, f1 in results.items():
         print(f"  {name:<28} {f1:>9.2f}%")
-    # Our model result from Task 0.3
-    print(f"  {'DisasterNet-v2 (ours)':<28} {'77.95':>9}%  <- Task 0.3")
+    print(f"  {'DRISHTI-Bn CLS-Only (3-seed)':<28} {'75.69±1.33':>10}%")
     print("=" * 62)
     print()
 

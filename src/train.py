@@ -8,9 +8,10 @@ from model import DisasterNetMultimodal
 
 def train_multitask_model():
     # 1. Hyperparameters & Paths
-    CSV_PATH = '../data/processed/master_dataset_translated.csv'
-    IMG_DIR = '../data/processed/'
-    MODEL_SAVE_PATH = '../models/disasternet_multitask_v2.pth'
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    CSV_PATH = os.path.join(root_dir, 'data', 'processed', 'master_dataset_translated.csv')
+    IMG_DIR = os.path.join(root_dir, 'data', 'processed')
+    MODEL_SAVE_PATH = os.path.join(root_dir, 'models', 'drishti_multitask_grouped.pt')
     
     BATCH_SIZE = 16  
     EPOCHS = 15  # Increased epochs for multi-task stability
@@ -24,11 +25,14 @@ def train_multitask_model():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"\n[+] Dual-Engine Ignition. Hardware: {device}")
 
-    # 2. Load Data & Architecture
-    # get_dataloaders returns (train, val, test) since the stratified 80/10/10 split;
-    # the test loader is never touched during training.
-    train_loader, val_loader, _ = get_dataloaders(CSV_PATH, IMG_DIR, batch_size=BATCH_SIZE)
-    model = DisasterNetMultimodal(num_classes=3, vocab_size=32000, use_lora=True).to(device)
+    # 2. Load Data & Architecture (leakage-free grouped split + ViT-native norm)
+    # The test loader is never touched during training.
+    train_loader, val_loader, _ = get_dataloaders(
+        CSV_PATH, IMG_DIR, batch_size=BATCH_SIZE, use_grouped=True, norm="vit"
+    )
+    model = DisasterNetMultimodal(
+        num_classes=3, vocab_size=32000, use_lora=True, train_pooler=False
+    ).to(device)
 
     # 3. Task-Specific Loss Functions
     criterion_cls = nn.CrossEntropyLoss()
