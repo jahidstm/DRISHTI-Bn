@@ -56,7 +56,7 @@
 | Phase | Scope | Status |
 |---|---|---|
 | Phase 0 | Workspace, Codebase Cleanup & Q2 Framing Lock | In Progress (`0.2`, `0.3`, `0.4`, `0.5` done; `0.1` journal choice deferred until supervisor review) |
-| Phase 1 | Confounder Removal & Leakage-Free Ablation (Grouped, 3 Seeds) | In Progress (`1.1` ready; `1.2` Colab T4 run pending) |
+| Phase 1 | Confounder Removal & Leakage-Free Ablation (Grouped, 3 Seeds) | Done (`24/24` runs; confounder resolved; see `results/q2_upgrade/phase1/phase1_report.md`) |
 | Phase 2 | Modern Baselines, Minority-Class Optimization & Efficiency Table | Pending |
 | Phase 3 | Cross-Disaster Generalization (1,911) & Captioning Diagnostic | Pending |
 | Phase 4 | Unbiased BD Validation, Selective Triage & Statistical Audit | Pending |
