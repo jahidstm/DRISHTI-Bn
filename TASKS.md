@@ -18,10 +18,10 @@
 
 ### 📌 Phase 2: Modern Baselines & Minority-Class (`Affected People`) Optimization — `Orchestrator (Carbon/Neon + Hydrogen)` অথবা `Gemini 4 Carbon (High)`
 - [x] 2.1: `colab/q2_phase2_modern_baselines.py` তৈরি করা (resume-safe, `grouped_split.csv`, 3 seeds `42, 123, 2024`): `CLIP ViT-B/16` (Zero-Shot ও LoRA fine-tuned), `ConvNeXt-Base`, `Swin-Base` (অথবা `ResNet-50` / `EfficientNet-B4`), এবং `CrisisViT-style (ViT-Large)`-এর বাকি ২টি seed (`123, 2024`)। প্রতি মডেলের নিজস্ব `AutoImageProcessor`, peak VRAM (GB), trainable params, training time, inference latency (ms/image) এবং per-sample logits লগ করা। *(Recommended: Gemini 4 Carbon (High))*
-- [ ] 2.2 (Colab GPU — User): Google Colab T4-এ `colab/q2_phase2_modern_baselines.py` রান করা এবং আউটপুট `results/q2_upgrade/phase2/`-এ সিঙ্ক করে কনফার্ম করা।
+- [x] 2.2 (Colab GPU — User): Google Colab T4-এ `colab/q2_phase2_modern_baselines.py` রান করা এবং আউটপুট `results/q2_upgrade/phase2/`-এ সিঙ্ক করে কনফার্ম করা।
 - [x] 2.3: `colab/q2_phase2b_imbalance_aug.py` তৈরি করা (3 seeds, grouped split): `Affected People` ক্লাসের দুর্বলতা (`45.48%` F1) ও aspect-ratio squashing সমাধানের জন্য Data Augmentation (`RandomResizedCrop`/`RandomHorizontalFlip`/`ColorJitter`) + Class-Weighted Cross-Entropy + Focal Loss (`gamma = 2.0`) পরীক্ষা করা। *(Recommended: Gemini 4 Carbon (High))*
-- [ ] 2.4 (Colab GPU — User): Google Colab T4-এ `colab/q2_phase2b_imbalance_aug.py` রান করা এবং ফলাফল `results/q2_upgrade/phase2/`-এ সেভ করে কনফার্ম করা।
-- [ ] 2.5: সেরা মডেল নির্বাচন, Compute & Efficiency Table (Params, Checkpoint MB, Peak VRAM, Epoch Time, Latency ms/img) তৈরি এবং `results/q2_upgrade/phase2/phase2_report.md` কমিট করা। *(Recommended: Gemini 4 Hydrogen (High))*
+- [x] 2.4 (Colab GPU — User): Google Colab T4-এ `colab/q2_phase2b_imbalance_aug.py` রান করা এবং ফলাফল `results/q2_upgrade/phase2/`-এ সেভ করে কনফার্ম করা।
+- [x] 2.5: সেরা মডেল নির্বাচন, Compute & Efficiency Table (Params, Checkpoint MB, Peak VRAM, Epoch Time, Latency ms/img) তৈরি এবং `results/q2_upgrade/phase2/phase2_report.md` কমিট করা। *(Recommended: Gemini 4 Hydrogen (High))*
 
 ### 📌 Phase 3: Cross-Disaster Generalization (1,911 Unseen Samples) & Bengali Captioning Diagnostic — `Gemini 4 Carbon (High)` অথবা `Gemini 4 Neon (Medium)`
 - [ ] 3.1: `src/q2_prepare_cross_event.py` তৈরি ও লোকাল CPU-তে চালানো: `data/raw/CrisisMMD_v2.0/annotations/`-এ ইতিমধ্যে থাকা ৩টি unseen disaster event (`california_wildfires`: 846, `iraq_iran_earthquake`: 328 [102 AP], `mexico_earthquake`: 737 [81 AP] — মোট `1,911` ছবি, যার `222`টি `Affected People`) থেকে ৩-ক্লাস zero-shot benchmark (`results/q2_upgrade/phase3/cross_event_test.csv`) তৈরি ও `dHash` deduplication করা। *(Recommended: Gemini 4 Hydrogen (High))*
