@@ -50,11 +50,11 @@ def parse_args():
 
 
 def setup_environment(args):
-    if os.path.isdir("/content") and not os.path.ismount("/content/drive"):
+    if os.path.exists("/var/colab/hostname") and not os.path.ismount("/content/drive"):
         try:
             from google.colab import drive
             drive.mount("/content/drive")
-        except ImportError:
+        except (ImportError, NotImplementedError):
             pass
 
     if os.path.isdir(os.path.join(args.repo_dir, ".git")):
