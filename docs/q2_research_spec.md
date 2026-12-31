@@ -58,7 +58,7 @@
 | Phase 0 | Workspace, Codebase Cleanup & Q2 Framing Lock | In Progress (`0.2`, `0.3`, `0.4`, `0.5` done; `0.1` journal choice deferred until supervisor review) |
 | Phase 1 | Confounder Removal & Leakage-Free Ablation (Grouped, 3 Seeds) | Done (`24/24` runs; confounder resolved; see `results/q2_upgrade/phase1/phase1_report.md`) |
 | Phase 2 | Modern Baselines, Minority-Class Optimization & Efficiency Table | Done (`28/28` runs; best: `CLIP ViT-B/16 + LoRA r=8` `82.43±1.49%`, AP `66.71%`; best ECE: `vit_lora_r8_aug_wce` `2.04%`; see `results/q2_upgrade/phase2/phase2_report.md`) |
-| Phase 3 | Cross-Disaster Generalization (1,911) & Captioning Diagnostic | Pending |
+| Phase 3 | Cross-Disaster Generalization (1,911) & Captioning Diagnostic | In Progress (`3.1` done: `1,705` dHash-deduplicated unseen images [`199` AP] from `1,911` raw; `3.2` GPU script ready; `3.3` Colab/Kaggle run pending) |
 | Phase 4 | Unbiased BD Validation, Selective Triage & Statistical Audit | Pending |
 | Phase 5 | Publication-Grade Figures & Q2 Manuscript Writing | Pending |
 | Phase 6 | Pre-Submission QA, Code Release & Journal Submission | Pending |
