@@ -1,0 +1,67 @@
+{
+  "train_pool_hashed": 3755,
+  "raw_humanitarian_total": 1911,
+  "dropped_duplicate_path": 0,
+  "dropped_missing_or_corrupt": 0,
+  "dropped_cross_pool_dhash_le6": 7,
+  "dropped_within_pool_dhash_le4": 199,
+  "final_clean_total": 1705,
+  "final_by_class": {
+    "Severe_Damage": 869,
+    "Humanitarian_Rescue": 637,
+    "Affected_People": 199
+  },
+  "min_hamming_vs_train_overall": 7,
+  "per_event_raw": {
+    "california_wildfires": {
+      "raw_humanitarian": 846,
+      "by_class": {
+        "Severe_Damage": 602,
+        "Humanitarian_Rescue": 205,
+        "Affected_People": 39
+      }
+    },
+    "iraq_iran_earthquake": {
+      "raw_humanitarian": 328,
+      "by_class": {
+        "Severe_Damage": 182,
+        "Humanitarian_Rescue": 44,
+        "Affected_People": 102
+      }
+    },
+    "mexico_earthquake": {
+      "raw_humanitarian": 737,
+      "by_class": {
+        "Severe_Damage": 210,
+        "Humanitarian_Rescue": 446,
+        "Affected_People": 81
+      }
+    }
+  },
+  "per_event_clean": {
+    "california_wildfires": {
+      "clean_images": 763,
+      "by_class": {
+        "Severe_Damage": 538,
+        "Humanitarian_Rescue": 186,
+        "Affected_People": 39
+      }
+    },
+    "iraq_iran_earthquake": {
+      "clean_images": 280,
+      "by_class": {
+        "Severe_Damage": 158,
+        "Humanitarian_Rescue": 40,
+        "Affected_People": 82
+      }
+    },
+    "mexico_earthquake": {
+      "clean_images": 662,
+      "by_class": {
+        "Severe_Damage": 173,
+        "Humanitarian_Rescue": 411,
+        "Affected_People": 78
+      }
+    }
+  }
+}
