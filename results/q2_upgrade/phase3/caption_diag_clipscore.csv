@@ -1,0 +1,5 @@
+﻿text_source,mean_cosine,std_cosine,clipscore_mean,clipscore_std
+blip_large_visual_caption,0.283,0.0384,70.75,9.59
+crisismmd_english_tweet_clean,0.2937,0.039,73.41,9.76
+crisismmd_english_tweet_raw,0.2879,0.0383,71.97,9.57
+shuffled_tweet_lower_bound,0.224,0.0477,56.0,11.93

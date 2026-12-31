@@ -1,0 +1,11 @@
+﻿system_id,system_label,reference_cond,bleu,bleu1,bleu2,bleu3,bleu4,chrf,chrfpp,bertscore_f1,unique_captions,top1_share_pct,distinct_1,distinct_2,mean_words,url_pct,rt_pct,mention_pct,hashtag_pct
+v3_raw_tweets,DRISHTI-Bn Multi-Task v3 (Raw Tweets),raw,14.381,47.7,37.03,25.14,14.26,14.186,11.743,69.664,321,2.13,0.059,0.0895,15.37,96.8,29.6,31.73,99.2
+v3_raw_tweets,DRISHTI-Bn Multi-Task v3 (Raw Tweets),clean,0.113,7.1,0.65,0.02,0.01,8.456,6.995,64.005,321,2.13,0.059,0.0895,15.37,96.8,29.6,31.73,99.2
+cleaned_tweet_decoder,Cleaned-Tweet Decoder (No URL/RT/@/#),raw,0.054,12.19,0.43,0.07,0.04,9.04,7.496,63.124,115,8.8,0.0619,0.111,9.38,0.0,0.0,0.0,0.0
+cleaned_tweet_decoder,Cleaned-Tweet Decoder (No URL/RT/@/#),clean,0.246,7.59,0.43,0.07,0.04,13.322,10.851,67.449,115,8.8,0.0619,0.111,9.38,0.0,0.0,0.0,0.0
+blip_large_nllb_bn,Open VLM (BLIP-Large + NLLB-200 Bn),raw,0.016,1.55,0.2,0.04,0.02,6.619,5.114,60.156,363,0.8,0.1952,0.5613,9.09,0.0,0.0,0.0,0.0
+blip_large_nllb_bn,Open VLM (BLIP-Large + NLLB-200 Bn),clean,0.093,1.55,0.2,0.04,0.02,9.982,7.667,64.739,363,0.8,0.1952,0.5613,9.09,0.0,0.0,0.0,0.0
+random_train_tweet,Random Train Tweet Baseline,raw,32.12,40.41,34.17,30.34,26.27,21.583,16.659,71.948,349,1.07,0.5803,0.8717,12.56,97.87,17.07,31.47,38.67
+random_train_tweet,Random Train Tweet Baseline,clean,0.248,3.16,0.31,0.13,0.03,11.935,9.327,64.721,349,1.07,0.5803,0.8717,12.56,97.87,17.07,31.47,38.67
+constant_train_tweet,Constant Frequent Train Tweet,raw,25.285,34.91,25.88,22.85,19.8,19.657,15.614,70.322,1,100.0,0.0027,0.0027,15.0,100.0,100.0,100.0,100.0
+constant_train_tweet,Constant Frequent Train Tweet,clean,0.045,2.36,0.02,0.01,0.01,13.298,10.28,64.506,1,100.0,0.0027,0.0027,15.0,100.0,100.0,100.0,100.0

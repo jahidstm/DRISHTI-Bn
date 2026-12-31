@@ -217,6 +217,8 @@ def eval_predictions(logits, labels):
     mf1 = f1_score(labels, preds, average="macro", zero_division=0) * 100.0
     per_c = f1_score(labels, preds, average=None, labels=[0, 1, 2], zero_division=0) * 100.0
     ci_lo, ci_hi = bootstrap_macro_f1_ci(labels, preds)
+    logits_s = logits - logits.max(axis=1, keepdims=True)
+    probs = np.exp(logits_s) / np.exp(logits_s).sum(axis=1, keepdims=True)
     return {
         "n": int(len(labels)),
         "macro_f1": round(mf1, 4),
@@ -228,7 +230,7 @@ def eval_predictions(logits, labels):
         "f1_severe": round(float(per_c[0]), 4),
         "f1_human": round(float(per_c[1]), 4),
         "f1_affected": round(float(per_c[2]), 4),
-        "ece": round(float(compute_ece(logits, labels)) * 100.0, 4),
+        "ece": round(float(compute_ece(probs, labels)), 4),
         "confusion": str(confusion_matrix(labels, preds, labels=[0, 1, 2]).tolist()),
     }
 
@@ -834,3 +836,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

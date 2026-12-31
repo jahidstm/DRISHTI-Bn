@@ -1,0 +1,8 @@
+﻿model_id,model_label,event,n,macro_f1,ci95_lo,ci95_hi,macro_p,macro_r,accuracy,f1_severe,f1_human,f1_affected,ece,confusion
+clip_lora_r8,CLIP ViT-B/16 + LoRA r=8 (Phase 2 Best),ALL_UNSEEN,1705,77.6363,75.2702,80.0396,77.9896,77.5041,80.9971,85.6667,77.9156,69.3267,3.3851,"[[771, 57, 41], [144, 471, 22], [16, 44, 139]]"
+vit_lora_r8_aug_wce,ViT-Base-in21k + LoRA r=8 + Aug + WCE (Best ECE),ALL_UNSEEN,1705,74.5971,71.9673,77.1755,77.0493,72.9565,80.4106,86.9613,76.6026,60.2273,3.7903,"[[787, 62, 20], [132, 478, 27], [22, 71, 106]]"
+convnext_base,ConvNeXt-Base (Full FT),ALL_UNSEEN,1705,74.1077,71.6187,76.4612,76.8071,73.0335,79.0616,85.4906,73.3154,63.5171,16.7927,"[[819, 22, 28], [196, 408, 33], [32, 46, 121]]"
+swin_base,Swin-Base (Full FT),ALL_UNSEEN,1705,73.8572,71.4953,76.282,72.666,77.0519,78.2991,84.9331,76.2385,60.4,8.4954,"[[730, 61, 78], [111, 454, 72], [9, 39, 151]]"
+crisisvit_vit_large,"CrisisViT-style (ViT-Large, last 4 blocks)",ALL_UNSEEN,1705,72.6748,70.2512,75.2303,74.953,71.2853,78.7097,85.7603,73.8617,58.4022,3.8409,"[[798, 50, 21], [162, 438, 37], [32, 61, 106]]"
+clip_zeroshot_flood,CLIP ViT-B/16 Zero-Shot (Flood/Storm Prompts),ALL_UNSEEN,1705,71.4203,68.795,73.8415,72.1151,71.59,72.1408,75.4057,69.1114,69.7436,6.9141,"[[604, 244, 21], [113, 490, 34], [16, 47, 136]]"
+clip_zeroshot_general,CLIP ViT-B/16 Zero-Shot (Disaster-Agnostic Prompts),ALL_UNSEEN,1705,71.6605,69.2751,73.9161,70.4218,76.2051,75.3079,82.9948,69.9567,62.0301,4.0382,"[[715, 92, 62], [127, 404, 106], [12, 22, 165]]"
