@@ -59,6 +59,6 @@
 | Phase 1 | Confounder Removal & Leakage-Free Ablation (Grouped, 3 Seeds) | Done (`24/24` runs; confounder resolved; see `results/q2_upgrade/phase1/phase1_report.md`) |
 | Phase 2 | Modern Baselines, Minority-Class Optimization & Efficiency Table | Done (`28/28` runs; best: `CLIP ViT-B/16 + LoRA r=8` `82.43±1.49%`, AP `66.71%`; best ECE: `vit_lora_r8_aug_wce` `2.04%`; see `results/q2_upgrade/phase2/phase2_report.md`) |
 | Phase 3 | Cross-Disaster Generalization (1,911) & Captioning Diagnostic | Done (`1,705` dHash-dedup unseen images [`199` AP]; `clip_lora_r8` `77.64%` Macro F1, `69.33%` AP, `3.39%` ECE, `p <= 0.032` vs all 6 baselines; cleaned-tweet vs `BLIP+NLLB` diagnostic done; see `results/q2_upgrade/phase3/phase3_report.md`) |
-| Phase 4 | Unbiased BD Validation, Selective Triage & Statistical Audit | Pending |
+| Phase 4 | Unbiased BD Validation, Selective Triage & Statistical Audit | In Progress (`4.1` done: `docs/bd_external_labelling_guide_v2.md`, `src/q2_bd_calibration_pkg.py`, 18-item zero-leakage calibration quiz + 325-photo blind HTML tool; `4.2` independent BD annotation pending) |
 | Phase 5 | Publication-Grade Figures & Q2 Manuscript Writing | Pending |
 | Phase 6 | Pre-Submission QA, Code Release & Journal Submission | Pending |

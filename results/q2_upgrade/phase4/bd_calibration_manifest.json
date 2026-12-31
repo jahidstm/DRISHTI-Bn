@@ -1,0 +1,112 @@
+{
+  "calibration_source": "data/processed/ (CrisisMMD grouped_split train split only; 0 overlap with BD external set)",
+  "calibration_count": 18,
+  "calibration_by_class": {
+    "SD": 6,
+    "HR": 6,
+    "AP": 6
+  },
+  "calibration_anchors": [
+    {
+      "cid": "CAL-01",
+      "path": "Severe_Damage/907252873565757441_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-02",
+      "path": "Severe_Damage/929169830372151296_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-03",
+      "path": "Severe_Damage/905830340975058944_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-04",
+      "path": "Severe_Damage/901809537828696064_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-05",
+      "path": "Severe_Damage/909395278519775232_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-06",
+      "path": "Severe_Damage/904484344156311552_0.jpg",
+      "label": "SD"
+    },
+    {
+      "cid": "CAL-07",
+      "path": "Humanitarian_Rescue/870835871129513984_1.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-08",
+      "path": "Humanitarian_Rescue/870845845133971456_0.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-09",
+      "path": "Humanitarian_Rescue/872051180549152769_0.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-10",
+      "path": "Humanitarian_Rescue/901817961610174464_1.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-11",
+      "path": "Humanitarian_Rescue/907343071905501184_0.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-12",
+      "path": "Humanitarian_Rescue/904433891158757376_0.jpg",
+      "label": "HR"
+    },
+    {
+      "cid": "CAL-13",
+      "path": "Affected_People/873306605122703360_0.jpg",
+      "label": "AP"
+    },
+    {
+      "cid": "CAL-14",
+      "path": "Affected_People/909890980027011073_0.jpg",
+      "label": "AP"
+    },
+    {
+      "cid": "CAL-15",
+      "path": "Affected_People/901783820453777412_0.jpg",
+      "label": "AP"
+    },
+    {
+      "cid": "CAL-16",
+      "path": "Affected_People/923149294017875968_0.jpg",
+      "label": "AP"
+    },
+    {
+      "cid": "CAL-17",
+      "path": "Affected_People/877761736002027520_0.jpg",
+      "label": "AP"
+    },
+    {
+      "cid": "CAL-18",
+      "path": "Affected_People/909947932723494912_0.jpg",
+      "label": "AP"
+    }
+  ],
+  "bd_labelling_count": 325,
+  "bd_shuffle_seed": 42,
+  "bd_first5_ids": [
+    "BD135",
+    "BD291",
+    "BD254",
+    "BD307",
+    "BD239"
+  ],
+  "target_fleiss_kappa": 0.7,
+  "author_excluded": true
+}
